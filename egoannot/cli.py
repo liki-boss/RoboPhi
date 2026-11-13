@@ -1,0 +1,124 @@
+"""Command line: egoannot run | export | eval | render."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Optional
+
+import typer
+
+from .config import load_config
+from .export import export_dataset, load_annotations
+from .metrics import evaluate
+from .pipeline import annotate_clip
+from .vlm import QuotaExhausted, load_env_file, make_client
+
+app = typer.Typer(add_completion=False, help="Annotate egocentric video for robot learning.")
+VIDEO_EXT = {".mp4", ".mov", ".mkv", ".avi", ".webm"}
+
+
+def clip_ids(videos: list[Path], source: Path | None = None) -> dict[Path, str]:
+    """Clip id = file name. Datasets that store every session as <session>/left_video.mp4 give
+    many videos the same name; those take their folder's name instead (folder + file name if
+    folders repeat too). A source folder holding a single video names that clip after the folder."""
+    if source is not None and source.is_dir() and len(videos) == 1 and videos[0].parent == source:
+        return {videos[0]: source.name}
+    stems = [v.stem for v in videos]
+    folders = [v.parent.name for v in videos if stems.count(v.stem) > 1]
+    out = {}
+    for v in videos:
+        if stems.count(v.stem) == 1:
+            out[v] = v.stem
+        else:
+            out[v] = v.parent.name if folders.count(v.parent.name) == 1 else f"{v.parent.name}_{v.stem}"
+    return out
+
+
+@app.command()
+def run(
+    source: Path = typer.Argument(..., help="A video file or a folder of videos"),
+    out: Path = typer.Option(Path("out"), help="Output folder"),
+    config: Optional[Path] = typer.Option(None, help="YAML config"),
+    task: str = typer.Option("", help="Known task for these clips; improves labels"),
+    provider: Optional[str] = typer.Option(None, help="gemini | anthropic | none (overrides config)"),
+    hands: Optional[str] = typer.Option(None, help="mediapipe | precomputed (overrides config)"),
+):
+    """Run the full pipeline on one clip or a folder of clips."""
+    overrides = {}
+    if provider is not None:
+        overrides["vlm.provider"] = provider
+    if hands is not None:
+        overrides["hands.backend"] = hands
+    cfg = load_config(config, overrides)
+    load_env_file(".env")  # API keys kept in a local file, if there is one
+    videos = [source] if source.is_file() else sorted(p for p in source.rglob("*") if p.suffix.lower() in VIDEO_EXT)
+    if not videos:
+        typer.echo(f"no videos found at {source}", err=True)
+        raise typer.Exit(1)
+    client = make_client(cfg.vlm.provider, cfg.vlm.request_timeout_s, cfg.vlm.thinking_level)  # shared so the response cache and rate limits are shared
+    ids = clip_ids(videos, source)
+    failed = 0
+    for v in videos:
+        try:
+            ann = annotate_clip(v, cfg, out, clip_id=ids[v], task_hint=task, client=client)
+        except QuotaExhausted as e:
+            typer.echo(f"STOPPED at {v.name}: the model account is out of quota. Nothing was written for this clip; "
+                       f"finished clips are intact and re-running resumes from the cache. {e}", err=True)
+            export_dataset(out)
+            raise typer.Exit(3)
+        except Exception as e:  # one bad file must not stop a batch
+            failed += 1
+            typer.echo(f"FAILED {v.name}: {type(e).__name__}: {e}", err=True)
+            continue
+        s = ann.stats
+        typer.echo(f"{ann.meta.clip_id}: {s['duration_s']}s, {s['unusable_s']}s unusable, {s['segments']} segments "
+                   f"({s['auto_accepted']} auto-accepted, {s['needs_review']} for review), ${s['usd']:.4f}")
+    summary = export_dataset(out)
+    typer.echo(json.dumps(summary, indent=2))
+    if failed:
+        typer.echo(f"{failed} of {len(videos)} clips failed", err=True)
+        raise typer.Exit(2)
+
+
+@app.command()
+def export(out: Path = typer.Argument(Path("out")), dest: Optional[Path] = None,
+           csv: bool = typer.Option(False, help="Also write actions.csv, frames.csv and unusable.csv for spreadsheets")):
+    """Rebuild the dataset-level tables from per-clip annotations."""
+    typer.echo(json.dumps(export_dataset(out, dest, csv), indent=2))
+
+
+@app.command("eval")
+def eval_(
+    pred: Path = typer.Argument(..., help="Pipeline output folder"),
+    gold: Path = typer.Argument(..., help="JSON: {clip_id: [{start_s, end_s, label}]}"),
+    tiou: float = 0.75,
+    include_review: bool = typer.Option(True, help="Score segments flagged for review too"),
+):
+    """Score predicted segments against gold labels (WGO-Bench protocol)."""
+    gold_data = json.loads(gold.read_text(encoding="utf-8"))
+    pred_data = {a.meta.clip_id: [s.model_dump() for s in a.segments if include_review or not s.needs_review]
+                 for a in load_annotations(pred)}
+    typer.echo(json.dumps(evaluate(pred_data, gold_data, tiou), indent=2))
+
+
+@app.command()
+def render(
+    out: Path = typer.Argument(..., help="Pipeline output folder"),
+    clip: Optional[str] = typer.Option(None, help="Clip id; default is every clip in the folder"),
+    width: int = typer.Option(854, help="Width of the annotated video in pixels"),
+    every: int = typer.Option(2, help="Keep every Nth frame: 2 halves the file size; 1 keeps every frame"),
+    start: float = typer.Option(0.0, help="First second to render"),
+    end: float = typer.Option(0.0, help="Last second to render; 0 = to the end"),
+    codec: str = typer.Option("mp4v", help="mp4v = small file for Windows players and VLC; h264 = plays anywhere, much larger"),
+    video: Optional[Path] = typer.Option(None, help="Where the source video is now, if it has moved (one clip only)"),
+):
+    """Write annotated.mp4 for each clip: the footage with hands, steps, checks and a timeline drawn on."""
+    from .render import render_clip
+
+    clips = [clip] if clip else [p.parent.name for p in sorted(out.glob("*/annotation.json"))]
+    for c in clips:
+        typer.echo(f"{c}: {render_clip(out, c, width=width, start_s=start, end_s=end, codec=codec, video=video, every=every)}")
+
+
+if __name__ == "__main__":
+    app()

@@ -1,0 +1,92 @@
+analysis_fps: 30.0
+analysis_width: 640
+max_clip_s: 0.0
+qc:
+  dark_mean: 22.0
+  blur_laplacian: 12.0
+  frozen_diff: 0.35
+  blocked_std: 9.0
+  min_span_s: 1.0
+  not_worn_s: 20.0
+hands:
+  backend: mediapipe
+  model_path: ''
+  views: tiles
+  merge_dist: 0.08
+  min_confidence: 0.5
+  swap_handedness: false
+  min_hand_area_frac: 0.0
+  max_gap_s: 0.3
+  link_speed: 3.0
+  min_track_s: 0.3
+  precomputed_path: ''
+events:
+  smooth_s: 0.25
+  aperture_window_s: 0.2
+  aperture_delta: 0.22
+  move_speed: 0.35
+  still_speed: 0.12
+  min_bout_s: 0.25
+  nms_s: 0.4
+segment:
+  require_hands: true
+  idle_gap_s: 2.0
+  max_chunk_s: 60.0
+  min_segment_s: 0.4
+  max_segment_s: 30.0
+refine:
+  enabled: true
+  window_s: 0.6
+  max_shift_s: 0.3
+sheet:
+  fps: 2.0
+  tile_px: 224
+  cols: 4
+  rows: 5
+  jpeg_quality: 80
+  draw_hands: true
+  draw_candidates: true
+vlm:
+  provider: gemini
+  bulk_model: gemini-3.5-flash
+  strong_provider: ''
+  strong_model: gemini-3.5-flash
+  thinking_level: ''
+  max_output_tokens: 8000
+  request_timeout_s: 120.0
+  max_requests: 0
+  min_interval_s: 0.0
+  max_retries: 2
+  retry_backoff_s: 2.0
+  overload_backoff_s: 30.0
+  batch_discount: 1.0
+  cache_dir: .cache/vlm
+  prices:
+    gemini-3.5-flash:
+      input_per_mtok: 1.5
+      output_per_mtok: 9.0
+    gemini-3.8-flash:
+      input_per_mtok: 0.75
+      output_per_mtok: 3.75
+    gemini-3.5-flash-lite:
+      input_per_mtok: 0.3
+      output_per_mtok: 2.5
+    claude-haiku-5-5:
+      input_per_mtok: 0.1
+      output_per_mtok: 0.5
+    claude-opus-5-5:
+      input_per_mtok: 4.0
+      output_per_mtok: 20.0
+    mock:
+      input_per_mtok: 0.0
+      output_per_mtok: 0.0
+verify:
+  min_hand_visible_frac: 0.4
+  event_slack_s: 0.75
+  max_unusable_frac: 0.2
+  review_below: 0.6
+  ground_hands: false
+  ground_frames: 3
+  ground_width: 768
+  escalate: true
+  max_instruction_words: 14
