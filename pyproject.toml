@@ -1,0 +1,33 @@
+[project]
+name = "egoannot"
+version = "0.1.0"
+description = "Annotation pipeline for egocentric video used to train robots"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "opencv-python-headless",
+    "pydantic>=2",
+    "pyyaml",
+    "typer",
+    "pandas",
+    "pyarrow",
+]
+
+[project.optional-dependencies]
+hands = ["mediapipe"]
+gemini = ["google-genai"]
+anthropic = ["anthropic"]
+dev = ["pytest"]
+
+[project.scripts]
+egoannot = "egoannot.cli:app"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["egoannot"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

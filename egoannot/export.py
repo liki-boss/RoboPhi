@@ -1,0 +1,135 @@
+"""Dataset-level export. Tables follow the public xPhi-Ego-100 annotation layout
+(unusable / actions / scene / hands) so buyers used to that format can read ours,
+with our extra columns (slots, per-hand actions, confidence, review flag) alongside.
+`frames` is our own: one row per analysed frame saying which step it belongs to, what each
+hand is doing and what was measured, for buyers who train frame by frame.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .config import EventsConfig
+from .events import hand_signals
+from .qc import unusable_mask
+from .schema import SIDES, EpisodeAnnotation
+
+
+def load_annotations(out_dir: str | Path) -> list[EpisodeAnnotation]:
+    return [EpisodeAnnotation.model_validate_json(p.read_text(encoding="utf-8"))
+            for p in sorted(Path(out_dir).glob("*/annotation.json"))]
+
+
+def frame_rows(a: EpisodeAnnotation, npz: Path) -> list[dict]:
+    """One row per analysed frame: its step, each hand's action, and the measurements behind them."""
+    from .pipeline import load_perception  # here to avoid a circular import
+
+    tracks, stats, _, _ = load_perception(npz)
+    t = tracks.t
+    if len(t) == 0:
+        return []
+    ego = stats.egomotion()
+    sig = hand_signals(tracks, ego, a.meta.width / a.meta.height, EventsConfig())
+    bad = unusable_mask(t, a.unusable)
+    idx = np.rint(t * a.meta.fps).astype(int)
+    seg_of = np.full(len(t), -1)
+    for k, s in enumerate(a.segments):
+        end = s.end_frame if s.end_frame >= 0 else int(round(s.end_s * a.meta.fps))
+        start = s.start_frame if s.start_frame >= 0 else int(round(s.start_s * a.meta.fps))
+        seg_of[(idx >= start) & (idx < end)] = k
+    num = lambda v: None if np.isnan(v) else round(float(v), 4)  # noqa: E731
+    rows = []
+    for i in range(len(t)):
+        s = a.segments[seg_of[i]] if seg_of[i] >= 0 else None
+        verbs = {h.side: h.verb for h in s.hand_actions} if s else {}
+        row = {"clip_id": a.meta.clip_id, "frame": int(idx[i]), "t_s": round(float(t[i]), 4), "usable": not bool(bad[i]),
+               "segment_id": s.segment_id if s else None, "instruction": s.instruction if s else None,
+               "confidence": s.confidence if s else None, "needs_review": s.needs_review if s else None,
+               "camera_speed": round(float(ego.speed[i]), 4)}
+        for side in SIDES:
+            seen = bool(tracks.visible(side)[i])
+            row[f"{side}_verb"] = verbs.get(side) if s else None
+            row[f"{side}_visible"] = seen
+            row[f"{side}_interpolated"] = bool(tracks.interp[side][i])
+            row[f"{side}_aperture"] = num(sig[side].aperture[i])
+            row[f"{side}_speed"] = num(sig[side].speed[i])
+        rows.append(row)
+    return rows
+
+
+def export_dataset(out_dir: str | Path, dest: str | Path | None = None, csv: bool = False) -> dict:
+    out_dir = Path(out_dir)
+    dest = Path(dest) if dest else out_dir / "annotations"
+    dest.mkdir(parents=True, exist_ok=True)
+    anns = load_annotations(out_dir)
+
+    unusable, actions, scene, review, hands, frames = [], [], [], [], [], []
+    for a in anns:
+        cid = a.meta.clip_id
+        unusable += [{"clip_id": cid, **u.model_dump()} for u in a.unusable]
+        scene.append({"clip_id": cid, "environment": a.scene.environment, "venue": a.scene.venue,
+                      "scene": a.scene.task, "description": a.scene.description,
+                      "objects": a.scene.objects, "pii_flags": a.scene.pii_flags})
+        for s in a.segments:
+            hv = {h.side: h for h in s.hand_actions}
+            row = {
+                "clip_id": cid, "segment_id": s.segment_id, "start_s": s.start_s, "end_s": s.end_s,
+                "start_frame": s.start_frame, "end_frame": s.end_frame,
+                "start_snap": s.start_snap, "end_snap": s.end_snap,
+                "label": f"{s.slots.verb} {s.slots.object}".strip(), "instruction": s.instruction,
+                **{f"slot_{k}": v for k, v in s.slots.model_dump().items()},
+                **{f"{side}_{f}": getattr(hv[side], f) if side in hv else "" for side in SIDES for f in ("verb", "object")},
+                "boundary_source": s.boundary_source, "confidence": s.confidence,
+                "needs_review": s.needs_review, "escalated": s.escalated, "labeler_model": s.labeler_model,
+                "grounding": json.dumps([g.model_dump() for g in s.grounding]) if s.grounding else None,
+            }
+            actions.append(row)
+            if s.needs_review:
+                review.append({**row, "video": a.meta.path,
+                               "why": [f"{c.name}: {c.detail}" for c in s.checks if c.status != "pass"]})
+        npz = out_dir / cid / "perception.npz"
+        if npz.exists():
+            frames += frame_rows(a, npz)
+            with np.load(npz, allow_pickle=False) as packed:  # read each array once: indexing the file re-reads it
+                z = {k: packed[k] for k in packed.files if k == "t" or k.startswith(("kp_", "kp3d_", "conf_", "interp_"))}
+            for i, t in enumerate(z["t"]):
+                row = {"clip_id": cid, "frame": int(round(float(t) * a.meta.fps)), "t_s": float(t)}
+                for side in SIDES:
+                    kp = z[f"kp_{side}"][i]
+                    seen = not np.isnan(kp[0, 0])
+                    row[f"{side}_confidence"] = float(z[f"conf_{side}"][i])
+                    row[f"{side}_interpolated"] = bool(z[f"interp_{side}"][i])
+                    row[f"{side}_keypoints_2d"] = kp.tolist() if seen else None
+                    k3 = z[f"kp3d_{side}"][i] if f"kp3d_{side}" in z else None
+                    row[f"{side}_keypoints_3d"] = k3.tolist() if k3 is not None and seen and not np.isnan(k3).any() else None
+                hands.append(row)
+
+    pd.DataFrame(unusable, columns=["clip_id", "start_s", "end_s", "reason"]).to_parquet(dest / "unusable.parquet", index=False)
+    pd.DataFrame(actions).to_parquet(dest / "actions.parquet", index=False)
+    pd.DataFrame(scene).to_parquet(dest / "scene.parquet", index=False)
+    if hands:
+        pd.DataFrame(hands).to_parquet(dest / "hands.parquet", index=False)
+    if frames:
+        pd.DataFrame(frames).to_parquet(dest / "frames.parquet", index=False)
+    if csv:  # spreadsheet-friendly copies of the tables without nested columns
+        pd.DataFrame(actions).drop(columns=["grounding"], errors="ignore").to_csv(dest / "actions.csv", index=False)
+        pd.DataFrame(frames).to_csv(dest / "frames.csv", index=False)
+        pd.DataFrame(unusable, columns=["clip_id", "start_s", "end_s", "reason"]).to_csv(dest / "unusable.csv", index=False)
+    with (dest / "review_queue.jsonl").open("w", encoding="utf-8") as f:
+        for r in review:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+    hours = sum(a.meta.duration_s for a in anns) / 3600
+    usd = sum(e.usd for a in anns for e in a.cost)
+    summary = {
+        "clips": len(anns), "video_hours": round(hours, 4), "segments": len(actions),
+        "needs_review": len(review),
+        "auto_accept_rate": round(1 - len(review) / len(actions), 3) if actions else None,
+        "unusable_hours": round(sum(u["end_s"] - u["start_s"] for u in unusable) / 3600, 4),
+        "usd": round(usd, 4), "usd_per_video_hour": round(usd / hours, 4) if hours else None,
+    }
+    (dest / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return summary
