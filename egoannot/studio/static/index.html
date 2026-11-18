@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (_) {}</script>
+  <title>Robo Phi · Annotation Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B0B0B'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23FCFCFB' stroke-width='2.4'/%3E%3Cpath d='M16 6v20' stroke='%23FCFCFB' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <a class="sr-only" href="#view">Skip to content</a>
+  <div class="app">
+    <aside class="sidebar" aria-label="Library">
+      <a class="brand" href="#/" aria-label="Robo Phi Annotation Studio, overview">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+        <div><b>Robo Phi</b><span>Annotation Studio</span></div>
+      </a>
+      <a class="btn btn-primary side-new" href="#/new" aria-label="New run"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New run</span></a>
+      <div class="side-scroll">
+        <nav class="nav" id="nav" aria-label="Main"></nav>
+        <section class="side-clips"><div class="side-h"><span>Clips</span><span id="clipCount"></span></div><div class="nav" id="sideClips"></div></section>
+      </div>
+      <a id="activity" class="activity" href="#/jobs"></a>
+      <div class="side-foot"><div class="keyrow" id="keyStatus"></div>
+        <div class="theme" id="theme" role="group" aria-label="Appearance">
+          <button type="button" data-t="auto" title="Match the system" aria-label="Match the system"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor" stroke="none"/></svg></button>
+          <button type="button" data-t="light" title="Light" aria-label="Light"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M4.6 4.6l1.1 1.1M18.3 18.3l1.1 1.1M3 12h1.5M19.5 12H21M4.6 19.4l1.1-1.1M18.3 5.7l1.1-1.1"/></svg></button>
+          <button type="button" data-t="dark" title="Dark" aria-label="Dark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z"/></svg></button>
+        </div></div>
+    </aside>
+    <div class="main">
+      <header class="toolbar" id="toolbar"></header>
+      <main id="view" tabindex="-1"></main>
+    </div>
+  </div>
+  <div id="sheetRoot"></div>
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

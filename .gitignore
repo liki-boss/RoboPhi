@@ -18,3 +18,5 @@ models/
 graphify-out/
 .graphifyignore
 CLAUDE.md
+uploads/
+.claude/

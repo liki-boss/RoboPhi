@@ -17,7 +17,8 @@ dependencies = [
 hands = ["mediapipe"]
 gemini = ["google-genai"]
 anthropic = ["anthropic"]
-dev = ["pytest"]
+dev = ["pytest", "httpx"]
+studio = ["fastapi", "uvicorn", "python-multipart"]
 
 [project.scripts]
 egoannot = "egoannot.cli:app"
@@ -27,7 +28,10 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["egoannot"]
+packages = ["egoannot", "egoannot.studio"]
+
+[tool.setuptools.package-data]
+"egoannot.studio" = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
