@@ -18,10 +18,11 @@ from .config import Config
 from .events import activity_chunks, detect_events, hand_signals, suppress
 from .hands import HandBackend, build_tracks, make_backend
 from .qc import FrameStats, unusable_mask, unusable_spans
+from .progress import Progress, report
 from .refine import snap_segments
 from .schema import SIDES, ClipMeta, EpisodeAnnotation, HandTracks
 from .verify import evidence_text, verify_segment
-from .video import iter_frames, probe
+from .video import frame_times, iter_frames, probe, trim_to_decoded
 from .vlm import VLMClient, VLMRunner, make_client
 
 
@@ -85,7 +86,7 @@ def load_perception(cache: str | Path) -> tuple[HandTracks, FrameStats, str, str
 
 
 def perceive(meta: ClipMeta, cfg: Config, clip_dir: Path,
-             backend: HandBackend | None = None) -> tuple[HandTracks, FrameStats, str]:
+             backend: HandBackend | None = None, progress: Progress = None) -> tuple[HandTracks, FrameStats, str]:
     """Single decode pass: frame quality stats, camera motion and hand tracks. Cached per clip."""
     cache = clip_dir / "perception.npz"
     key = _perception_key(meta, cfg)
@@ -103,26 +104,32 @@ def perceive(meta: ClipMeta, cfg: Config, clip_dir: Path,
 
     own = backend is None
     backend = backend or make_backend(cfg.hands, meta)
-    stats, per_frame = FrameStats(), []
+    stats, per_frame, pts = FrameStats(), [], []
+    expected = max(1, int(meta.n_frames * meta.analysis_fps / meta.fps))
     try:
-        for t, frame in iter_frames(meta, cfg.analysis_width):
+        for t, frame in iter_frames(meta, cfg.analysis_width, pts):
             stats.add(t, frame)
             per_frame.append(backend.process(t, frame))
+            report(progress, "Tracking hands", len(per_frame), expected)
     finally:
         if own:
             backend.close()
     tracks = build_tracks(np.asarray(stats.t), per_frame, cfg.hands, aspect)
     _save_perception(cache, key, backend.name, stats, tracks, _pack_detections(per_frame), track_key)
+    if len(pts) >= meta.n_frames:
+        frame_times(meta, clip_dir, pts)  # the video's own clock for every frame, for players and exports
     return tracks, stats, backend.name
 
 
 def annotate_clip(video: str | Path, cfg: Config, out_dir: str | Path, *, clip_id: str | None = None,
                   task_hint: str = "", client: VLMClient | None = None, strong_client: VLMClient | None = None,
-                  hand_backend: HandBackend | None = None) -> EpisodeAnnotation:
+                  hand_backend: HandBackend | None = None, progress: Progress = None) -> EpisodeAnnotation:
     meta = probe(video, cfg.analysis_fps, clip_id, cfg.max_clip_s)
     clip_dir = Path(out_dir) / meta.clip_id
-    tracks, stats, backend_name = perceive(meta, cfg, clip_dir, hand_backend)
+    report(progress, "Tracking hands", 0, 1)
+    tracks, stats, backend_name = perceive(meta, cfg, clip_dir, hand_backend, progress)
     t = tracks.t
+    meta, short_note = trim_to_decoded(meta, t)  # after perceive, whose cache is keyed on the probed meta
 
     any_hand = tracks.visible("left") | tracks.visible("right")
     unusable = unusable_spans(stats, cfg.qc, any_hand)
@@ -144,14 +151,16 @@ def annotate_clip(video: str | Path, cfg: Config, out_dir: str | Path, *, clip_i
         strong = runner  # one ledger when both tiers share a client
 
     ann = EpisodeAnnotation(meta=meta, unusable=unusable, candidates=candidates, hand_backend=backend_name)
-    notes: list[str] = []
+    notes: list[str] = [short_note] if short_note else []
 
     if runner is not None:
         usable = [(c.start_s, c.end_s) for c in chunks]
+        report(progress, "Describing the scene", 0, 1)
         ann.scene = annotate.describe_scene(runner, meta, usable, cfg)
     task = task_hint or ann.scene.task
 
     for ci, chunk in enumerate(chunks):
+        report(progress, "Labelling steps" if runner is not None else "Cutting steps", ci, len(chunks))
         segs, n = annotate.segment_chunk(runner, meta, chunk, tracks, task, cfg, prefix=f"c{ci:02d}s")
         ann.segments += segs
         notes += [f"chunk {ci} ({chunk.start_s:.1f}-{chunk.end_s:.1f}s): {x}" for x in n]
@@ -180,6 +189,7 @@ def annotate_clip(video: str | Path, cfg: Config, out_dir: str | Path, *, clip_i
     if strong is not None and cfg.verify.escalate:
         keep = []
         for i, seg in enumerate(ann.segments):
+            report(progress, "Checking flagged steps", i, len(ann.segments))
             disagreed = seg.instruction and seg.needs_review
             if not disagreed:
                 keep.append(seg)
@@ -240,7 +250,7 @@ def annotate_clip(video: str | Path, cfg: Config, out_dir: str | Path, *, clip_i
     }
     if cfg.slam.enabled:
         from .slam import run_slam, save_slam
-        res = run_slam(meta, tracks, cfg.slam)
+        res = run_slam(meta, tracks, cfg.slam, progress)
         save_slam(res, clip_dir, meta)
         ann.stats["slam"] = res["stats"]
     clip_dir.mkdir(parents=True, exist_ok=True)

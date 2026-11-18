@@ -30,11 +30,43 @@ One video in; out come:
    - It is then given a confidence.
    - Steps that fail a check get a second Gemini opinion, then go to a review queue.
 
+## Annotation Studio (local web interface)
+
+```bash
+.venv/Scripts/python -m egoannot.cli studio
+```
+
+Then open http://127.0.0.1:8765. It runs on this machine only.
+
+A workspace laid out like a video editor, in a light and a dark theme. It follows the system setting; the switch at the bottom of the sidebar overrides it. The sidebar holds the library, the clip list and live job activity. Each annotation type keeps one colour everywhere, taken from a palette checked for colour-blind separation and contrast on both themes; accepted / review / failed use separate status colours.
+
+- **Overview:** the clip you were last working on, the nine annotation types with a figure for each across the library, totals and recent clips.
+- **Clips:** every annotated clip as a card with a still from the footage; filter and search.
+- **New run** (a sheet over the current page): pick a sample or drop in a video, then choose:
+  - Gemini labelling on or off
+  - the 3D map on or off
+  - how much of the video to use (30 s, 1 min, 3 min or all)
+  - optionally, the task
+
+  It shows what the run will produce and a rough time.
+- **Jobs:** run one at a time in the background, with each stage's progress, the live output and a cancel button. The sidebar shows the running job from any page.
+- **Each clip** opens in an editor:
+  - the video with hands, hand events, the current step and a 3D map inset drawn over it, each layer switchable
+  - a timeline with one lane per annotation type (planned types shown dashed); drag anywhere on it to scrub
+  - an inspector with one tab per annotation type:
+    - **Built:** Actions & steps (with the current step and its checks), Hands & pose, Scene, 3D map (drag to turn it; flick to spin), Quality and Review
+    - **Planned:** Objects, Gaze, Audio and Intent
+- **Dataset:** rebuilds and downloads the tables.
+
+It uses the system font and loads nothing from the internet. It respects the system's reduced-motion, reduced-transparency and higher-contrast settings.
+
+Keys: Space plays and pauses, the left and right arrows move one second, and comma and full stop move one frame. Escape closes the New run sheet.
+
 ## Setup
 
 ```bash
 python -m venv .venv
-.venv/Scripts/pip install -e ".[hands,gemini,dev]"
+.venv/Scripts/pip install -e ".[hands,gemini,studio,dev]"
 ```
 
 On macOS or Linux use `.venv/bin/` instead of `.venv/Scripts/`.
@@ -165,6 +197,7 @@ Where the wearer's hands are tracked, their known size gives a rough metric scal
 | Path | What it holds |
 |---|---|
 | `egoannot/` | The pipeline package |
+| `egoannot/studio/` | The Annotation Studio: server (`server.py`, `jobs.py`) and web page (`static/`) |
 | `tests/` | Automated tests |
 | `configs/` | `default.yaml` (every setting with its default) and `samples.yaml` (an example run config) |
 

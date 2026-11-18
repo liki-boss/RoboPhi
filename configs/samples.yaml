@@ -12,4 +12,4 @@ vlm:
   strong_model: gemini-3.5-flash
   cache_dir: output/.cache/vlm
   min_interval_s: 13          # free-tier key: stay under 5 requests a minute. Remove on the paid tier
-  max_requests: 6             # free-tier key: per clip, second opinions stop after 6 live requests. Remove on the paid tier
+  max_requests: 20            # free tier: second opinions stop after 20 live requests per clip (two keys give ~40 a day). Remove on the paid tier
