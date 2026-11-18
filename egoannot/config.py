@@ -58,6 +58,37 @@ class RefineConfig(BaseModel):
     max_shift_s: float = 0.3         # a boundary moves at most this far; otherwise it is kept and flagged
 
 
+class SlamConfig(BaseModel):
+    enabled: bool = False            # run inside `egoannot run`; `egoannot slam` runs it on demand either way
+    fps: float = 10.0                # frames per second used for SLAM
+    width: int = 640                 # frames are resized to this width
+    intrinsics_path: str = "auto"    # camera JSON; "auto" looks for camera_intrinsics.json beside the video
+    focal_guess: float = 0.75        # focal length as a share of image width when no intrinsics are found
+    max_features: int = 400
+    min_features: int = 250          # detect new corners when fewer than this are being tracked
+    init_parallax_px: float = 20.0   # median movement between the two views that start a map
+    min_init_points: int = 60
+    max_init_frames: int = 30        # give up on a starting view after this many frames and try a newer one
+    # Placing points needs the camera to move sideways, not just turn. On real workstation footage these
+    # stricter settings located 98% of frames instead of 93% and cut the reprojection error from 10.7 to 6.9 px.
+    min_angle_deg: float = 2.0       # rays must cross at least this steeply for a point to be placed
+    min_init_angle_deg: float = 2.0  # the starting map's points must cross this steeply on median (0 = off)
+    cull_px: float = 3.0             # after refinement, drop points seen this far from where the map puts them
+    min_tracked: int = 25            # map points a frame must see to be located
+    max_lost_frames: int = 3         # this many unlocated frames in a row start a new map
+    kf_max_frames: int = 8           # a keyframe at least this often
+    kf_track_ratio: float = 0.7      # ... or when the frame sees this share of the last keyframe's points
+    kf_parallax_px: float = 18.0     # ... or when the view has shifted this far
+    ba_window: int = 7               # keyframes refined together
+    ba_iters: int = 10
+    max_reproj_px: float = 3.0
+    max_point_distance: float = 100.0  # in map units (one unit = median depth at the start)
+    hand_margin: float = 1.3         # mask around each hand, as a share of its size
+    scale_from_hands: bool = True    # estimate metric scale from the wearer's hand size
+    min_scale_samples: int = 30
+    max_scale_spread: float = 0.35   # use the hand-size scale only when its samples agree this well (IQR / median)
+
+
 class SheetConfig(BaseModel):
     fps: float = 2.0
     tile_px: int = 224
@@ -123,6 +154,7 @@ class Config(BaseModel):
     events: EventsConfig = Field(default_factory=EventsConfig)
     segment: SegmentConfig = Field(default_factory=SegmentConfig)
     refine: RefineConfig = Field(default_factory=RefineConfig)
+    slam: SlamConfig = Field(default_factory=SlamConfig)
     sheet: SheetConfig = Field(default_factory=SheetConfig)
     vlm: VLMConfig = Field(default_factory=VLMConfig)
     verify: VerifyConfig = Field(default_factory=VerifyConfig)

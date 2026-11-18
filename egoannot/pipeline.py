@@ -238,6 +238,11 @@ def annotate_clip(video: str | Path, cfg: Config, out_dir: str | Path, *, clip_i
         "usd_per_video_hour": round(usd / meta.duration_s * 3600, 4) if meta.duration_s else 0.0,
         "notes": notes,
     }
+    if cfg.slam.enabled:
+        from .slam import run_slam, save_slam
+        res = run_slam(meta, tracks, cfg.slam)
+        save_slam(res, clip_dir, meta)
+        ann.stats["slam"] = res["stats"]
     clip_dir.mkdir(parents=True, exist_ok=True)
     (clip_dir / "annotation.json").write_text(ann.model_dump_json(indent=2), encoding="utf-8")
     return ann

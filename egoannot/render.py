@@ -117,6 +117,41 @@ def _hands_at(t: float, times: np.ndarray, z) -> dict[str, tuple[np.ndarray, boo
     return out
 
 
+def _draw_minimap(frame: np.ndarray, slam: dict, t: float, vh: int, size: int = 150) -> None:
+    """Bottom-left inset: the camera's path seen from above (x across, z forward) for the current
+    map segment, its map points as grey dots, and the camera now as a white arrow."""
+    from .slam import LOST
+    j = int(np.argmin(np.abs(slam["t"] - t)))
+    seg = slam["segment"][j] if slam["status"][j] != LOST else -1
+    x0, y0 = 10, vh - size - 10
+    roi = frame[y0:y0 + size, x0:x0 + size]
+    roi[:] = (roi * 0.35).astype(np.uint8)
+    cv2.rectangle(frame, (x0, y0), (x0 + size - 1, y0 + size - 1), (200, 200, 200), 1)
+    label = "SLAM: lost" if seg < 0 else f"SLAM map {seg}"
+    cv2.putText(frame, label, (x0 + 6, y0 + 16), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (255, 255, 255), 1, cv2.LINE_AA)
+    if seg < 0:
+        return
+    rows = np.flatnonzero((slam["segment"] == seg) & (slam["status"] != LOST))
+    path = slam["pose"][rows, :3, 3][:, [0, 2]]
+    pts = slam["points"][slam["point_segment"] == seg][:, [0, 2]]
+    span = np.vstack([path, np.percentile(pts, [10, 90], axis=0)]) if len(pts) > 10 else path
+    lo, hi = span.min(axis=0), span.max(axis=0)
+    scale = (size - 30) / max(float((hi - lo).max()), 1e-6)
+    mid = (lo + hi) / 2
+    to_px = lambda p: (np.c_[p[:, 0] - mid[0], -(p[:, 1] - mid[1])] * scale + [x0 + size / 2, y0 + size / 2 + 8]).astype(int)  # noqa: E731
+    for p in to_px(pts):
+        if x0 < p[0] < x0 + size and y0 + 20 < p[1] < y0 + size:
+            frame[p[1], p[0]] = (150, 150, 150)
+    done = path[slam["t"][rows] <= t + 1e-6]
+    if len(done) > 1:
+        cv2.polylines(frame, [to_px(done).reshape(-1, 1, 2)], False, (0, 215, 255), 1, cv2.LINE_AA)
+    c = to_px(slam["pose"][j, :3, 3][[0, 2]][None])[0]
+    fwd = slam["pose"][j, :3, 2][[0, 2]]
+    fwd = fwd / max(np.linalg.norm(fwd), 1e-6)
+    tip = (c + np.array([fwd[0], -fwd[1]]) * 12).astype(int)
+    cv2.arrowedLine(frame, tuple(c), tuple(tip), (255, 255, 255), 2, cv2.LINE_AA, tipLength=0.4)
+
+
 def _writer(path: Path, fps: float, size: tuple[int, int], codec: str) -> cv2.VideoWriter:
     """mp4v (MPEG-4) gives small files that Windows players and VLC open. h264 plays everywhere,
     browsers and phones included, but this OpenCV build can only write it through Windows Media
@@ -158,6 +193,8 @@ def render_clip(out_dir: str | Path, clip_id: str, dest: str | Path | None = Non
     first = int(round(start_s * meta.fps))
     last = min(meta.n_frames, int(round(end_s * meta.fps)) if end_s > 0 else meta.n_frames)
     every = max(1, int(every))
+    from .slam import load_slam
+    slam = load_slam(clip_dir)
     vw = _writer(dest, meta.fps / every, (width, vh + PANEL_H), codec)
     k = 0  # index of the first segment that has not ended yet
     try:
@@ -189,6 +226,8 @@ def render_clip(out_dir: str | Path, clip_id: str, dest: str | Path | None = Non
                 (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
                 cv2.rectangle(frame, (width - tw - 22, 10 + i * 32), (width - 8, 38 + i * 32), (0, 215, 255), -1)
                 cv2.putText(frame, text, (width - tw - 15, 30 + i * 32), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2, cv2.LINE_AA)
+            if slam is not None:
+                _draw_minimap(frame, slam, t, vh)
             stamp = f"{meta.clip_id}   {t:6.2f} s   frame {idx}"
             (tw, th), _ = cv2.getTextSize(stamp, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
             cv2.rectangle(frame, (8, 10), (tw + 22, 38), (0, 0, 0), -1)
