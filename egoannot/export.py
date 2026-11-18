@@ -57,7 +57,39 @@ def frame_rows(a: EpisodeAnnotation, npz: Path) -> list[dict]:
             row[f"{side}_aperture"] = num(sig[side].aperture[i])
             row[f"{side}_speed"] = num(sig[side].speed[i])
         rows.append(row)
+    _add_slam_columns(rows, a, npz.parent)
     return rows
+
+
+def _add_slam_columns(rows: list[dict], a: EpisodeAnnotation, clip_dir: Path) -> None:
+    """Camera pose and wrist positions from SLAM, for each frame the SLAM pass located (nearest within half a
+    SLAM frame); empty where there is no SLAM result or the frame was not located."""
+    from .slam import LOST, _quat, load_slam
+
+    res = load_slam(clip_dir)
+    keys = ["slam_segment", "slam_units", "cam_x", "cam_y", "cam_z", "cam_qx", "cam_qy", "cam_qz", "cam_qw"] + \
+        [f"{s}_wrist_{c}" for s in SIDES for c in "xyz"]
+    if res is None or not len(res["t"]):
+        return
+    st, half = res["t"], 0.5 / max(res["stats"].get("fps", 10.0), 1e-6)
+    r3 = lambda v: None if not np.isfinite(v) else round(float(v), 5)  # noqa: E731
+    for row in rows:
+        j = int(np.argmin(np.abs(st - row["t_s"])))
+        located = abs(st[j] - row["t_s"]) <= half + 1e-6 and res["status"][j] != LOST
+        row["slam_located"] = bool(located)
+        if not located:
+            row.update(dict.fromkeys(keys))
+            continue
+        T = res["pose"][j]
+        q = _quat(T[:3, :3])
+        g = int(res["segment"][j])
+        row["slam_units"] = "m" if str(g) in (res["stats"].get("scale") or {}) else "map"
+        row.update(slam_segment=g, cam_x=r3(T[0, 3]), cam_y=r3(T[1, 3]), cam_z=r3(T[2, 3]),
+                   cam_qx=r3(q[0]), cam_qy=r3(q[1]), cam_qz=r3(q[2]), cam_qw=r3(q[3]))
+        for s in SIDES:
+            w = res[f"{s}_wrist_world"][j]
+            for c, v in zip("xyz", w):
+                row[f"{s}_wrist_{c}"] = r3(v)
 
 
 def export_dataset(out_dir: str | Path, dest: str | Path | None = None, csv: bool = False) -> dict:
