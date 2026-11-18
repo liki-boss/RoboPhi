@@ -652,3 +652,160 @@ def test_gemini_moves_to_the_fallback_key_when_the_first_is_out_of_daily_quota()
     assert Fresh.calls == 2, "later calls go straight to the key that works"
     only = client(Spent()).generate("m", "sys", "prompt", [], SceneOut, 100)
     assert only.data is None and only.quota, "with no key left the batch is told the quota is gone"
+
+
+# ---------- SLAM ----------
+
+def _slam_on_synthetic(tmp_path, duration, dark=None):
+    import synth_scene as ss
+    from egoannot.config import SlamConfig
+    from egoannot.slam import run_slam
+    vid = tmp_path / "walk.mp4"
+    ss.write_video(vid, duration, dark)
+    ss.write_intrinsics(tmp_path)
+    return run_slam(probe(vid, 10.0), None, SlamConfig()), ss
+
+
+def _score(res, ss, duration, seg):
+    from egoannot.slam import align_sim3
+    m = res["segment"] == seg
+    est = res["pose"][m, :3, 3]
+    gt = np.array([ss.camera_at(t, duration)[1] for t in res["t"][m]])
+    s, R, tr = align_sim3(est, gt)
+    ate = np.sqrt(np.mean(np.sum(((s * est @ R.T) + tr - gt) ** 2, 1)))
+    path = np.sum(np.linalg.norm(np.diff(gt, axis=0), axis=1))
+    rot = [np.degrees(np.arccos(np.clip((np.trace(ss.camera_at(t, duration)[0].T @ R @ res["pose"][k, :3, :3]) - 1) / 2, -1, 1)))
+           for k, t in zip(np.flatnonzero(m), res["t"][m])]
+    return ate / path, float(np.median(rot))
+
+
+def test_slam_recovers_the_true_camera_path(tmp_path):
+    res, ss = _slam_on_synthetic(tmp_path, 10.0)
+    st = res["stats"]
+    assert st["segments"] == 1 and st["tracked_frac"] >= 0.95, st
+    assert st["intrinsics"].startswith("read from") and st["reprojection_rmse_px"] < 1.5
+    rel_ate, rot = _score(res, ss, 10.0, 0)
+    assert rel_ate < 0.01, f"position error {rel_ate:.2%} of the path"
+    assert rot < 1.0, f"median rotation error {rot:.2f} degrees"
+    assert len(res["points"]) > 200 and np.isfinite(res["points"]).all()
+
+
+def test_slam_follows_head_turns_when_the_wearer_barely_moves(tmp_path):
+    """Seated work: the head turns through about 56 degrees but moves only a few centimetres. Turning is
+    recovered well; position is not asserted, because one camera cannot measure such small movement."""
+    import synth_scene as ss
+    ss.MOTION["style"] = "seated"
+    try:
+        res, ss = _slam_on_synthetic(tmp_path, 10.0)
+        assert res["stats"]["tracked_frac"] >= 0.95 and res["stats"]["segments"] == 1
+        m = res["segment"] == 0
+        ks, ts = np.flatnonzero(m), res["t"][m]
+        Rg0, Re0 = ss.camera_at(ts[0], 10.0)[0], res["pose"][ks[0], :3, :3]
+        err = [np.degrees(np.arccos(np.clip((np.trace((Rg0.T @ ss.camera_at(t, 10.0)[0]).T @ (Re0.T @ res["pose"][k, :3, :3])) - 1) / 2, -1, 1)))
+               for k, t in zip(ks, ts)]
+        assert np.median(err) < 4.0, f"median head-turn error {np.median(err):.2f} degrees"
+    finally:
+        ss.MOTION["style"] = "walk"
+
+
+def test_slam_starts_a_new_map_after_losing_track(tmp_path):
+    from egoannot.slam import LOST
+    res, ss = _slam_on_synthetic(tmp_path, 10.0, dark=(4.0, 5.0))
+    assert res["stats"]["segments"] == 2
+    in_dark = (res["t"] > 4.2) & (res["t"] < 4.9)
+    assert (res["status"][in_dark] == LOST).all(), "nothing is located while the screen is dark"
+    for g in (0, 1):
+        assert _score(res, ss, 10.0, g)[0] < 0.02
+
+
+def test_bundle_adjustment_pulls_disturbed_cameras_and_points_back():
+    from egoannot.slam import bundle_adjust, project
+    rng = np.random.default_rng(3)
+    K = np.array([[500.0, 0, 320], [0, 500.0, 180], [0, 0, 1]])
+    X = rng.uniform([-2, -1, 4], [2, 1, 8], size=(80, 3))
+    Rs = np.stack([cv2_rot(np.radians(3 * k)) for k in range(5)])
+    ts = np.array([[-0.3 * k, 0.0, 0.0] for k in range(5)])
+    cam, pt, uv = [], [], []
+    for c in range(5):
+        u, _ = project(K, Rs[c], ts[c], X)
+        cam += [c] * len(X)
+        pt += list(range(len(X)))
+        uv += list(u)
+    cam, pt, uv = np.array(cam), np.array(pt), np.array(uv)
+    fixed = np.array([True, True, False, False, False])
+    Rn, tn = Rs.copy(), ts + np.r_[[[0, 0, 0]] * 2, rng.normal(0, 0.05, (3, 3))]
+    Xn = X + rng.normal(0, 0.05, X.shape)
+    _, _, _, before = bundle_adjust(K, Rn, tn, Xn, cam, pt, uv, fixed, iters=0)
+    R2, t2, X2, after = bundle_adjust(K, Rn, tn, Xn, cam, pt, uv, fixed, iters=20)
+    assert before > 3 and after < 0.05, (before, after)
+    assert np.allclose(t2, ts, atol=1e-3) and np.allclose(X2, X, atol=1e-2)
+
+
+def cv2_rot(yaw):
+    c, s = np.cos(yaw), np.sin(yaw)
+    return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+
+
+def test_hand_mask_covers_the_hand_and_the_forearm_behind_it():
+    from egoannot.slam import hand_mask
+    kp = right_hand_at(4.0)  # image-normalised keypoints of the scripted hand
+    m = hand_mask((360, 640), [kp], 1.3)
+    px = kp * [640, 360]
+    cx, cy = px.mean(axis=0).astype(int)
+    assert m[cy, cx] == 0, "the hand itself is masked"
+    arm = (px[0] + (px[0] - px[9]) * 2).astype(int)
+    if 0 <= arm[0] < 640 and 0 <= arm[1] < 360:
+        assert m[arm[1], arm[0]] == 0, "the forearm behind the wrist is masked"
+    assert m[5, 5] == 255 and m.mean() > 200, "the rest of the scene stays usable"
+
+
+def test_hand_size_gives_its_distance_from_the_camera():
+    from egoannot.slam import hand_distance
+    K = np.array([[500.0, 0, 320], [0, 500.0, 180], [0, 0, 1]])
+    kp3d = np.zeros((21, 3))
+    for j, (x, y) in {0: (0, 0.09), 5: (-0.035, 0), 9: (0, -0.005), 13: (0.02, 0), 17: (0.04, 0.01)}.items():
+        kp3d[j] = [x, y, 0]
+    for depth in (0.4, 0.6):  # a flat hand facing the camera at this distance
+        px = kp3d[:, :2] * 500 / depth + [320, 180]
+        assert hand_distance(px / [640, 360], kp3d, K, 640, 360) == pytest.approx(depth, rel=0.02)
+
+
+def test_slam_files_follow_the_standard_formats(tmp_path):
+    from egoannot.slam import load_slam, save_slam
+    res, _ = _slam_on_synthetic(tmp_path, 6.0)
+    meta = probe(tmp_path / "walk.mp4", 10.0)
+    files = save_slam(res, tmp_path / "clip", meta)
+    rows = [l.split() for l in files["trajectory"].read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
+    assert len(rows) == int((res["status"] > 0).sum()) and all(len(r) == 8 for r in rows)
+    q = np.array([[float(v) for v in r[4:]] for r in rows])
+    assert np.allclose(np.linalg.norm(q, axis=1), 1, atol=1e-4), "quaternions are unit length"
+    ply = files["map"].read_text(encoding="utf-8").splitlines()
+    n = int(next(l for l in ply if l.startswith("element vertex")).split()[-1])
+    assert n == len(res["points"]) and len(ply) == ply.index("end_header") + 1 + n
+    back = load_slam(tmp_path / "clip")
+    assert back["stats"]["segments"] == res["stats"]["segments"] and np.allclose(back["pose"], res["pose"], equal_nan=True)
+
+
+def test_slam_inside_a_run_feeds_the_frames_table_and_the_video(tmp_path):
+    import shutil
+    import synth_scene as ss
+    from egoannot.render import render_clip
+    src = tmp_path / "walk"
+    src.mkdir()
+    ss.write_video(src / "walk.mp4", 6.0)
+    ss.write_intrinsics(src)
+    cfg = mock_cfg(tmp_path)
+    cfg.slam.enabled = True
+    cfg.segment.require_hands = False
+    out = tmp_path / "out"
+    ann = annotate_clip(src / "walk.mp4", cfg, out, client=MockClient(scripted_vlm), hand_backend=ScriptedHands())
+    assert ann.stats["slam"]["segments"] == 1 and (out / "walk" / "map.ply").exists()
+    export_dataset(out)
+    frames = pd.read_parquet(out / "annotations" / "frames.parquet")
+    located = frames[frames["slam_located"]]
+    assert len(located) > 0.9 * len(frames) / 3, "about one frame in three lines up with a 10-per-second SLAM frame"
+    assert located[["cam_x", "cam_y", "cam_z", "cam_qw"]].notna().all().all()
+    assert frames[~frames["slam_located"]]["cam_x"].isna().all()
+    dest = render_clip(out, "walk", width=480, every=3)
+    assert dest.exists() and dest.stat().st_size > 10000
+    shutil.rmtree(src)

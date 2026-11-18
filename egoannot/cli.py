@@ -1,4 +1,4 @@
-"""Command line: egoannot run | export | eval | render."""
+"""Command line: egoannot run | export | eval | render | slam."""
 from __future__ import annotations
 
 import json
@@ -99,6 +99,38 @@ def eval_(
     pred_data = {a.meta.clip_id: [s.model_dump() for s in a.segments if include_review or not s.needs_review]
                  for a in load_annotations(pred)}
     typer.echo(json.dumps(evaluate(pred_data, gold_data, tiou), indent=2))
+
+
+@app.command()
+def slam(
+    out: Path = typer.Argument(..., help="Pipeline output folder"),
+    clip: Optional[str] = typer.Option(None, help="Clip id; default is every clip in the folder"),
+    config: Optional[Path] = typer.Option(None, help="YAML config (the slam section is used)"),
+    video: Optional[Path] = typer.Option(None, help="Where the source video is now, if it has moved (one clip only)"),
+):
+    """Camera path and a sparse 3D map for each clip: slam.npz, trajectory.txt (TUM) and map.ply.
+    Uses the clip's cached hand tracks to mask the hands out; run `egoannot run` first."""
+    from .pipeline import load_perception
+    from .schema import EpisodeAnnotation
+    from .slam import run_slam, save_slam
+
+    cfg = load_config(config)
+    clips = [clip] if clip else [p.parent.name for p in sorted(out.glob("*/annotation.json"))]
+    for c in clips:
+        clip_dir = out / c
+        ann = EpisodeAnnotation.model_validate_json((clip_dir / "annotation.json").read_text(encoding="utf-8"))
+        meta = ann.meta.model_copy(update={"path": str(video)}) if video else ann.meta
+        if not Path(meta.path).exists():
+            typer.echo(f"{c}: video not found at {meta.path}; pass --video", err=True)
+            continue
+        tracks = load_perception(clip_dir / "perception.npz")[0] if (clip_dir / "perception.npz").exists() else None
+        res = run_slam(meta, tracks, cfg.slam)
+        files = save_slam(res, clip_dir, meta)
+        ann.stats["slam"] = res["stats"]
+        (clip_dir / "annotation.json").write_text(ann.model_dump_json(indent=2), encoding="utf-8")
+        s = res["stats"]
+        typer.echo(f"{c}: {s['tracked_frac']:.0%} of frames located, {s['segments']} map segment(s), "
+                   f"{s['map_points']} points, reprojection {s['reprojection_rmse_px']} px, units: {s['units']} -> {files['map'].parent}")
 
 
 @app.command()

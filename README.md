@@ -24,7 +24,8 @@ One video in; out come:
    - Gemini reads compact, timestamped contact sheets with the candidates drawn on.
    - It returns the steps as validated JSON.
    - It picks every boundary from the candidate list, so it never invents a timestamp.
-4. **Verify every label.**
+4. **Map the scene (optional).** Visual SLAM recovers the camera's path and a sparse 3D map of the scene, with the hands masked out so they do not drag the map. See *SLAM* below.
+5. **Verify every label.**
    - Each step is checked against the measurements: hand presence, which hand is acting, grasp and release evidence, duration, footage quality and label form.
    - It is then given a confidence.
    - Steps that fail a check get a second Gemini opinion, then go to a review queue.
@@ -78,6 +79,14 @@ Score against hand-made labels (segment F1 at tIoU 0.75, frame accuracy, boundar
 .venv/Scripts/python -m egoannot.cli eval output gold.json
 ```
 
+Camera path and 3D map for every clip (`slam.npz`, `trajectory.txt`, `map.ply`), using the cached hand tracks:
+
+```bash
+.venv/Scripts/python -m egoannot.cli slam output
+```
+
+Or set `slam: {enabled: true}` in the config to run it inside `run`.
+
 Run the tests (synthetic data only, no network):
 
 ```bash
@@ -107,6 +116,49 @@ Across all clips, in `output/annotations/`:
 | `unusable` | Unusable footage spans |
 | `review_queue.jsonl` | Steps that need a person |
 | `summary.json` | Totals, review rate and cost |
+
+## SLAM
+
+Monocular, keyframe-based visual SLAM written on OpenCV and NumPy: CPU only, no GPL or non-commercial code.
+
+- **Tracking:** corners are followed frame to frame with optical flow, skipping the wearer's hands and forearms.
+- **Starting a map:** the first two views with enough sideways movement start a map.
+- **Locating frames:** every later frame is located against the map.
+- **Keyframes:** each keyframe adds points and refines the last few keyframes together (bundle adjustment).
+- **Losing track:** when tracking is lost, for example in dark footage, a new map segment starts.
+
+| File | Contents |
+|---|---|
+| `slam.npz` | Per-frame camera pose, status and segment; map points and colours; wrist positions in the map |
+| `trajectory.txt` | Camera path in TUM format (`time x y z qx qy qz qw`), one block per segment |
+| `map.ply` | Coloured point cloud with a segment id per point; opens in MeshLab or CloudCompare |
+
+The per-frame table gets `slam_located`, `slam_segment`, `slam_units`, `cam_x … cam_qw` and `left/right_wrist_x/y/z`.
+
+The annotated video gets a top-down map inset in the bottom-left corner.
+
+**Scale.** One camera cannot measure distance, so each segment is in its own units (one unit = the median scene depth when it started).
+
+Where the wearer's hands are tracked, their known size gives a rough metric scale. It is applied only when the estimates agree within 35%, and `slam_units` says which.
+
+**Measured accuracy (synthetic scenes with a known camera path):**
+
+| Motion | Position error | Rotation error |
+|---|---|---|
+| Walking | under 1% of the path | under 0.3° |
+| Seated, mostly turning the head | position is not reliable | about 2° |
+
+**Real footage (three 3-minute workstation clips):**
+
+- 85 to 96% of frames are located.
+- The middle observation fits within 0.6 to 1.4 pixels, but a tail does not (90th percentile 3 to 11 pixels), mostly points on cloth or objects being moved.
+- Maps break often: 18 to 50 separate maps per clip, the largest covering 5 to 22% of it, because heads turn fast and some surfaces have little texture.
+
+**Limits:**
+
+- A seated worker barely moves, so position is weak.
+- Lost tracking starts a new, unconnected map: there is no loop closure yet.
+- Lens distortion is assumed to be zero.
 
 ## Layout
 
