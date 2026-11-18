@@ -809,3 +809,161 @@ def test_slam_inside_a_run_feeds_the_frames_table_and_the_video(tmp_path):
     dest = render_clip(out, "walk", width=480, every=3)
     assert dest.exists() and dest.stat().st_size > 10000
     shutil.rmtree(src)
+
+
+# ---------- Annotation Studio (local web interface) ----------
+
+@pytest.fixture()
+def studio(tmp_path, video):
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+    from egoannot.studio.server import create_app
+    root = tmp_path / "studio"
+    (root / "samples" / "clip_a").mkdir(parents=True)
+    vid = root / "samples" / "clip_a" / "clip_a.mp4"
+    vid.write_bytes(video.read_bytes())
+    annotate_clip(vid, mock_cfg(tmp_path), root / "output", client=MockClient(scripted_vlm), hand_backend=ScriptedHands())
+    return TestClient(create_app(root)), root
+
+
+def test_studio_lists_clips_and_serves_every_annotation_type(studio):
+    client, _ = studio
+    status = client.get("/api/status").json()
+    built = [l["id"] for l in status["layers"] if l["status"] == "built"]
+    planned = [l["id"] for l in status["layers"] if l["status"] == "planned"]
+    assert built == ["actions", "hands", "scene", "slam", "quality"] and planned == ["objects", "gaze", "audio", "intent"]
+    clips = client.get("/api/clips").json()
+    assert [c["id"] for c in clips] == ["clip_a"] and clips[0]["accepted"] == 2
+    d = client.get("/api/clips/clip_a").json()
+    assert len(d["segments"]) == 2 and d["video"] and d["files"]["annotation.json"] and not d["has_slam"]
+    tr = client.get("/api/clips/clip_a/tracks").json()
+    assert len(tr["t"]) == len(tr["right"]) and any(k is not None and len(k) == 42 for k in tr["right"])
+    assert all(k is None for k in tr["left"]), "the scripted clip has only a right hand"
+    sig = client.get("/api/clips/clip_a/signals").json()
+    assert {"right_aperture", "right_speed", "brightness", "sharpness", "camera_speed"} <= set(sig)
+    assert client.get("/api/clips/clip_a/slam").status_code == 404, "no 3D map until one is made"
+    src = client.get("/api/sources").json()
+    assert src[0]["id"] == "clip_a" and src[0]["annotated"] and src[0]["origin"] == "sample"
+
+
+def test_studio_video_supports_seeking_and_files_are_whitelisted(studio):
+    client, root = studio
+    size = (root / "samples" / "clip_a" / "clip_a.mp4").stat().st_size
+    r = client.get("/api/clips/clip_a/video", headers={"Range": "bytes=100-199"})
+    assert r.status_code == 206 and r.headers["content-range"] == f"bytes 100-199/{size}" and len(r.content) == 100
+    assert client.get("/api/clips/clip_a/video", headers={"Range": f"bytes={size + 10}-"}).status_code == 416
+    assert client.get("/api/clips/clip_a/files/annotation.json").status_code == 200
+    for bad in ("perception.npz", "..%2F..%2Fsecret.txt", "annotation.json.bak"):
+        assert client.get(f"/api/clips/clip_a/files/{bad}").status_code == 404
+    assert client.get("/api/clips/..%2Foutput/tracks").status_code == 404
+    assert client.get("/api/clips/nope").status_code == 404
+
+
+def test_video_clock_follows_real_frame_times_across_a_recording_gap(tmp_path, video):
+    from egoannot.video import frame_times, probe, video_time
+    meta = probe(video, 30)
+    pts = frame_times(meta, tmp_path)
+    assert len(pts) == meta.n_frames and np.all(np.diff(pts) > 0)
+    assert np.allclose(pts, np.arange(meta.n_frames) / meta.fps, atol=0.002), "a steady video: both clocks agree"
+    assert (tmp_path / "frame_times.npz").exists() and np.array_equal(frame_times(meta, tmp_path), pts), "cached"
+    away = meta.model_copy(update={"path": "somewhere/else/clip_a.mp4"})
+    assert np.array_equal(frame_times(away, tmp_path), pts), "the cached table is used when the video is not reachable"
+    # a phone recording that paused for 30 s after frame 3: frames 4+ play 30 s later than index / fps says
+    gappy = np.array([0, 1, 2, 3, 3 + 900, 4 + 900, 5 + 900]) / 30.0
+    assert video_time(gappy, 5 / 30, 30) == pytest.approx(gappy[5])
+    assert video_time(gappy, 3.5 / 30, 30) == pytest.approx(gappy[3] + 0.5 / 30, abs=1e-3), "a held frame is not stretched over the gap"
+    assert video_time(None, 1.25, 30) == 1.25
+
+
+def test_a_partial_download_is_as_long_as_the_frames_that_decode(video):
+    from egoannot.video import probe, trim_to_decoded
+    meta = probe(video, 10)
+    header_says = meta.model_copy(update={"n_frames": meta.n_frames * 5, "duration_s": meta.duration_s * 5})
+    t = np.arange(0, meta.duration_s, 0.1)  # tracking reached the real end of the file
+    fixed, note = trim_to_decoded(header_says, t)
+    assert abs(fixed.duration_s - meta.duration_s) < 0.2 and "partial download" in note
+    same, none = trim_to_decoded(meta, t)
+    assert same == meta and none == "", "a complete file is left alone"
+
+
+def test_studio_sends_frame_times_and_says_why_a_step_is_unlabelled(studio):
+    from egoannot.studio.server import label_note
+    client, _ = studio
+    d = client.get("/api/clips/clip_a").json()
+    assert len(d["frame_pts"]) == d["meta"]["n_frames"]
+    notes = ["chunk 0 (0.0-30.0s): no VLM configured: model-free boundaries, unlabeled",
+             "chunk 1 (30.0-60.0s): VLM call failed (504 deadline exceeded): model-free boundaries, unlabeled",
+             "chunk 2 (60.0-90.0s): VLM call failed (429 RESOURCE_EXHAUSTED quota): model-free boundaries, unlabeled"]
+    assert "switched off" in label_note(notes, 5, 9)
+    assert "504 deadline exceeded" in label_note(notes, 35, 40)
+    assert "quota" in label_note(notes, 61, 70)
+    assert label_note([], 1, 2) == "Not labelled."
+
+
+def test_studio_serves_thumbnails_for_clips_and_sources(studio):
+    client, _ = studio
+    for url in ("/api/clips/clip_a/thumb", "/api/sources/clip_a/thumb"):
+        r = client.get(url)
+        assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and r.content[:2] == b"\xff\xd8", url
+    assert client.get("/api/clips").json()[0]["video"] is True
+    assert client.get("/api/sources/nope/thumb").status_code == 404
+    assert client.get("/api/clips/nope/thumb").status_code == 404
+
+
+def test_studio_job_lists_only_the_stages_it_will_run():
+    from egoannot.studio.jobs import Job, JobRunner
+    run = lambda *a: Job(id="x", kind="annotate", title="", clip="c", args=["run", "samples/c", *a])  # noqa: E731
+    assert JobRunner.stages(run("--provider", "none", "--no-slam")) == ["Tracking hands", "Cutting steps"]
+    assert JobRunner.stages(run("--provider", "gemini", "--slam")) == [
+        "Tracking hands", "Describing the scene", "Labelling steps", "Checking flagged steps", "Mapping the scene (SLAM)"]
+    assert JobRunner.stages(Job(id="y", kind="render", title="", clip="c", args=[])) == ["Rendering the annotated video"]
+
+
+def test_studio_upload_becomes_a_runnable_source(studio, video):
+    client, root = studio
+    r = client.post("/api/upload", files={"file": ("my clip.mp4", video.read_bytes(), "video/mp4")})
+    assert r.status_code == 200 and r.json()["id"] == "my_clip" and r.json()["origin"] == "upload"
+    assert (root / "uploads" / "my_clip" / "my_clip.mp4").exists()
+    again = client.post("/api/upload", files={"file": ("my clip.mp4", video.read_bytes(), "video/mp4")}).json()
+    assert again["id"] == "my_clip_2", "a second upload of the same name never overwrites the first"
+    assert client.post("/api/upload", files={"file": ("notes.txt", b"hello", "text/plain")}).status_code == 400
+
+
+def test_studio_runs_a_job_reports_progress_and_can_cancel(studio):
+    import time
+    client, root = studio
+    assert client.post("/api/jobs", json={"kind": "annotate", "source": "samples/missing"}).status_code == 400
+    job = client.post("/api/jobs", json={"kind": "render", "clip": "clip_a"}).json()
+    assert job["status"] in ("queued", "running") and job["clip"] == "clip_a"
+    assert client.post("/api/jobs", json={"kind": "slam", "clip": "clip_a"}).status_code == 409, "one job per clip at a time"
+    seen_progress = False
+    for _ in range(240):
+        j = client.get(f"/api/jobs/{job['id']}").json()
+        seen_progress |= bool(j["progress"].get("total"))
+        if j["status"] not in ("queued", "running"):
+            break
+        time.sleep(0.5)
+    assert j["status"] == "done", j
+    assert seen_progress, "progress was reported while rendering"
+    assert client.get("/api/clips/clip_a").json()["files"]["annotated.mp4"]
+    second = client.post("/api/jobs", json={"kind": "render", "clip": "clip_a"}).json()
+    cancelled = client.post(f"/api/jobs/{second['id']}/cancel").json()
+    for _ in range(60):
+        if client.get(f"/api/jobs/{second['id']}").json()["status"] == "cancelled":
+            break
+        time.sleep(0.5)
+    assert client.get(f"/api/jobs/{second['id']}").json()["status"] == "cancelled", cancelled
+
+
+def test_progress_updates_never_stop_a_run_when_the_file_is_locked(tmp_path, monkeypatch):
+    import os
+    from egoannot.progress import ProgressFile
+    pf = ProgressFile(tmp_path / "p.json", every_s=0)
+    pf("Tracking hands", 1, 10)
+    def locked(*a, **k):
+        raise PermissionError("[WinError 5] Access is denied")
+    monkeypatch.setattr(os, "replace", locked)
+    pf("Tracking hands", 2, 10)  # must not raise
+    monkeypatch.undo()
+    pf("Tracking hands", 3, 10)
+    assert '"done": 3' in (tmp_path / "p.json").read_text(encoding="utf-8")

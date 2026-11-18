@@ -22,6 +22,7 @@ import cv2
 import numpy as np
 
 from .config import SlamConfig
+from .progress import Progress, report
 from .schema import SIDES, ClipMeta, HandTracks
 from .video import iter_frames
 
@@ -477,7 +478,7 @@ class _Slam:
 
 # ---------------------------------------------------------------- public entry points
 
-def run_slam(meta: ClipMeta, tracks: HandTracks | None, cfg: SlamConfig) -> dict:
+def run_slam(meta: ClipMeta, tracks: HandTracks | None, cfg: SlamConfig, progress: Progress = None) -> dict:
     """Run SLAM over a clip. Returns a dict of arrays and stats (see save_slam for the layout)."""
     width = cfg.width
     K, k_src = load_intrinsics(meta, width, cfg)
@@ -485,7 +486,9 @@ def run_slam(meta: ClipMeta, tracks: HandTracks | None, cfg: SlamConfig) -> dict
     height = max(2, int(round(width * meta.height / meta.width / 2)) * 2)
     s = _Slam(K, (width, height), cfg)
     ht = tracks.t if tracks is not None and len(tracks.t) else None
+    expected = max(1, int(meta.n_frames * sm.analysis_fps / meta.fps))
     for t_s, frame in iter_frames(sm, width):
+        report(progress, "Mapping the scene (SLAM)", len(s.rows_t), expected)
         hands = []
         if ht is not None:
             i = int(np.argmin(np.abs(ht - t_s)))

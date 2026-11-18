@@ -168,7 +168,7 @@ def _writer(path: Path, fps: float, size: tuple[int, int], codec: str) -> cv2.Vi
 
 def render_clip(out_dir: str | Path, clip_id: str, dest: str | Path | None = None, width: int = 854,
                 start_s: float = 0.0, end_s: float = 0.0, codec: str = "mp4v", video: str | Path | None = None,
-                every: int = 2) -> Path:
+                every: int = 2, progress=None) -> Path:
     """Write <out_dir>/<clip_id>/annotated.mp4 (or `dest`). start_s/end_s limit the stretch rendered.
     `every` = 2 keeps every second frame (half the file size, still smooth); 1 keeps every frame,
     for stepping through boundaries frame by frame."""
@@ -198,7 +198,10 @@ def render_clip(out_dir: str | Path, clip_id: str, dest: str | Path | None = Non
     vw = _writer(dest, meta.fps / every, (width, vh + PANEL_H), codec)
     k = 0  # index of the first segment that has not ended yet
     try:
-        for idx, frame in iter_frames_at(meta, list(range(first, last, every)), width):
+        total = max(1, len(range(first, last, every)))
+        for n_done, (idx, frame) in enumerate(iter_frames_at(meta, list(range(first, last, every)), width)):
+            if progress is not None:
+                progress("Rendering the annotated video", n_done, total)
             t = idx / meta.fps
             while k < len(ann.segments) and idx >= ann.segments[k].end_frame:
                 k += 1

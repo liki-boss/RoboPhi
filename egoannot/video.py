@@ -29,8 +29,11 @@ def probe(path: str | Path, analysis_fps: float, clip_id: str | None = None, max
     )
 
 
-def iter_frames(meta: ClipMeta, width: int) -> Iterator[tuple[float, np.ndarray]]:
+def iter_frames(meta: ClipMeta, width: int, pts_out: list[float] | None = None) -> Iterator[tuple[float, np.ndarray]]:
     """Yield (t_s, BGR frame resized to `width`) at meta.analysis_fps, decoding sequentially.
+
+    t_s is the frame's index divided by meta.fps (the pipeline's time base). When `pts_out` is given,
+    the real presentation time of every decoded frame is appended to it (see `frame_times`).
 
     Sequential grab() is used instead of seeking: seeking in long-GOP HEVC is slow and
     lands on the wrong frame with some OpenCV backends.
@@ -43,6 +46,8 @@ def iter_frames(meta: ClipMeta, width: int) -> Iterator[tuple[float, np.ndarray]
         while idx < meta.n_frames:
             if not cap.grab():
                 break
+            if pts_out is not None:
+                pts_out.append(cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0)
             if idx >= next_pick - 1e-6:
                 ok, frame = cap.retrieve()
                 if ok:
@@ -83,6 +88,75 @@ def iter_frames_at(meta: ClipMeta, indices: list[int], width: int) -> Iterator[t
             idx += 1
     finally:
         cap.release()
+
+
+def trim_to_decoded(meta: ClipMeta, t_s) -> tuple[ClipMeta, str]:
+    """Shorten the clip to the frames that actually decoded. A partial download keeps the whole
+    recording's frame count in its header, so a clip probed from it claims minutes of video that are
+    not in the file. Returns the corrected meta and a note (empty when nothing changed)."""
+    if not len(t_s):
+        return meta, ""
+    decoded = int(round(float(t_s[-1]) * meta.fps)) + max(1, int(round(meta.fps / meta.analysis_fps)))
+    if decoded >= meta.n_frames - meta.fps:  # within a second of the header: nothing to fix
+        return meta, ""
+    new = meta.model_copy(update={"n_frames": decoded, "duration_s": decoded / meta.fps})
+    return new, (f"the video file stops at {new.duration_s:.1f} s although its header says {meta.duration_s:.1f} s "
+                 f"(a partial download?): the clip is treated as {new.duration_s:.1f} s long")
+
+
+FRAME_TIMES = "frame_times.npz"
+
+
+def frame_times(meta: ClipMeta, clip_dir: str | Path | None = None, pts: list[float] | None = None) -> np.ndarray | None:
+    """The real presentation time, in seconds, of each of the clip's frames (index = frame number).
+
+    The pipeline times frames as index / meta.fps. Phone video is often not that regular: frames can
+    be dropped or the recording can pause, leaving gaps of a second or more, and the average frame
+    rate the container reports is not the rate between frames. A player shows each frame at its own
+    presentation time, so anything drawn over the playing video, or matched against the video file,
+    must convert through this table. Cached as frame_times.npz in `clip_dir`; `pts` stores a table
+    measured elsewhere (during tracking). Returns None if the video cannot be read.
+    """
+    path = Path(meta.path)
+    cache = Path(clip_dir) / FRAME_TIMES if clip_dir else None
+    size = path.stat().st_size if path.is_file() else -1
+    if pts is None and cache is not None and cache.exists():
+        with np.load(cache, allow_pickle=False) as z:
+            # trust the table when the video is not reachable from here (a relative path from another folder)
+            if (size < 0 or int(z["size"]) == size) and len(z["pts"]) >= meta.n_frames:
+                return z["pts"][: meta.n_frames]
+    if pts is None:
+        if size < 0:
+            return None
+        cap = cv2.VideoCapture(str(path))
+        pts = []
+        try:
+            while len(pts) < meta.n_frames and cap.grab():
+                pts.append(cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0)
+        finally:
+            cap.release()
+    arr = np.asarray(pts, dtype=float)[: meta.n_frames]
+    if len(arr) < meta.n_frames:  # undecodable tail: continue at the nominal rate
+        last = arr[-1] if len(arr) else 0.0
+        arr = np.concatenate([arr, last + np.arange(1, meta.n_frames - len(arr) + 1) / meta.fps])
+    if cache is not None and size >= 0:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(cache, pts=arr, size=np.int64(size))
+    return arr
+
+
+def video_time(frame_pts: np.ndarray | None, t_s: float, fps: float) -> float:
+    """Pipeline time (frame index / fps) -> the video's own clock, interpolating between frames."""
+    if frame_pts is None or not len(frame_pts):
+        return t_s
+    x = t_s * fps
+    i = int(np.clip(np.floor(x), 0, len(frame_pts) - 1))
+    if i + 1 >= len(frame_pts):
+        return float(frame_pts[i] + (x - i) / fps)
+    step = frame_pts[i + 1] - frame_pts[i]
+    if step > 1.5 / fps:  # a gap: the frame is held, so move through it at the normal frame rate
+        step = 1 / fps
+    return float(frame_pts[i] + (x - i) * step)
 
 
 def frames_at(meta: ClipMeta, times: list[float], width: int) -> dict[float, np.ndarray]:

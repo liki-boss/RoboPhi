@@ -16,6 +16,7 @@ from .config import EventsConfig
 from .events import hand_signals
 from .qc import unusable_mask
 from .schema import SIDES, EpisodeAnnotation
+from .video import frame_times, video_time
 
 
 def load_annotations(out_dir: str | Path) -> list[EpisodeAnnotation]:
@@ -101,6 +102,13 @@ def export_dataset(out_dir: str | Path, dest: str | Path | None = None, csv: boo
     unusable, actions, scene, review, hands, frames = [], [], [], [], [], []
     for a in anns:
         cid = a.meta.clip_id
+        # t_s / start_s / end_s are the pipeline's clock (frame index / fps); *video_s columns are the
+        # video file's own clock, which differs wherever the recording dropped frames or paused.
+        vpath = Path(a.meta.path)
+        if not vpath.is_absolute() and not vpath.exists() and (out_dir.parent / vpath).exists():
+            vpath = out_dir.parent / vpath  # paths are stored relative to the project folder
+        ft = frame_times(a.meta.model_copy(update={"path": str(vpath)}), out_dir / cid)
+        vt = lambda t: round(video_time(ft, t, a.meta.fps), 4)  # noqa: E731
         unusable += [{"clip_id": cid, **u.model_dump()} for u in a.unusable]
         scene.append({"clip_id": cid, "environment": a.scene.environment, "venue": a.scene.venue,
                       "scene": a.scene.task, "description": a.scene.description,
@@ -109,6 +117,7 @@ def export_dataset(out_dir: str | Path, dest: str | Path | None = None, csv: boo
             hv = {h.side: h for h in s.hand_actions}
             row = {
                 "clip_id": cid, "segment_id": s.segment_id, "start_s": s.start_s, "end_s": s.end_s,
+                "start_video_s": vt(s.start_s), "end_video_s": vt(s.end_s),
                 "start_frame": s.start_frame, "end_frame": s.end_frame,
                 "start_snap": s.start_snap, "end_snap": s.end_snap,
                 "label": f"{s.slots.verb} {s.slots.object}".strip(), "instruction": s.instruction,
@@ -124,11 +133,14 @@ def export_dataset(out_dir: str | Path, dest: str | Path | None = None, csv: boo
                                "why": [f"{c.name}: {c.detail}" for c in s.checks if c.status != "pass"]})
         npz = out_dir / cid / "perception.npz"
         if npz.exists():
-            frames += frame_rows(a, npz)
+            rows = frame_rows(a, npz)
+            for r in rows:
+                r["video_s"] = vt(r["t_s"])
+            frames += rows
             with np.load(npz, allow_pickle=False) as packed:  # read each array once: indexing the file re-reads it
                 z = {k: packed[k] for k in packed.files if k == "t" or k.startswith(("kp_", "kp3d_", "conf_", "interp_"))}
             for i, t in enumerate(z["t"]):
-                row = {"clip_id": cid, "frame": int(round(float(t) * a.meta.fps)), "t_s": float(t)}
+                row = {"clip_id": cid, "frame": int(round(float(t) * a.meta.fps)), "t_s": float(t), "video_s": vt(float(t))}
                 for side in SIDES:
                     kp = z[f"kp_{side}"][i]
                     seen = not np.isnan(kp[0, 0])

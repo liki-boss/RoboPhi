@@ -1,4 +1,4 @@
-"""Command line: egoannot run | export | eval | render | slam."""
+"""Command line: egoannot run | export | eval | render | slam | studio."""
 from __future__ import annotations
 
 import json
@@ -42,9 +42,17 @@ def run(
     task: str = typer.Option("", help="Known task for these clips; improves labels"),
     provider: Optional[str] = typer.Option(None, help="gemini | anthropic | none (overrides config)"),
     hands: Optional[str] = typer.Option(None, help="mediapipe | precomputed (overrides config)"),
+    max_seconds: Optional[float] = typer.Option(None, help="Only the first N seconds of each video (overrides config)"),
+    with_slam: Optional[bool] = typer.Option(None, "--slam/--no-slam", help="Also map the scene (overrides config)"),
+    progress: Optional[Path] = typer.Option(None, help="Write live progress to this JSON file"),
 ):
     """Run the full pipeline on one clip or a folder of clips."""
+    from .progress import ProgressFile
     overrides = {}
+    if max_seconds is not None:
+        overrides["max_clip_s"] = max_seconds
+    if with_slam is not None:
+        overrides["slam.enabled"] = with_slam
     if provider is not None:
         overrides["vlm.provider"] = provider
     if hands is not None:
@@ -60,7 +68,8 @@ def run(
     failed = 0
     for v in videos:
         try:
-            ann = annotate_clip(v, cfg, out, clip_id=ids[v], task_hint=task, client=client)
+            ann = annotate_clip(v, cfg, out, clip_id=ids[v], task_hint=task, client=client,
+                                progress=ProgressFile(progress) if progress else None)
         except QuotaExhausted as e:
             typer.echo(f"STOPPED at {v.name}: the model account is out of quota. Nothing was written for this clip; "
                        f"finished clips are intact and re-running resumes from the cache. {e}", err=True)
@@ -107,6 +116,7 @@ def slam(
     clip: Optional[str] = typer.Option(None, help="Clip id; default is every clip in the folder"),
     config: Optional[Path] = typer.Option(None, help="YAML config (the slam section is used)"),
     video: Optional[Path] = typer.Option(None, help="Where the source video is now, if it has moved (one clip only)"),
+    progress: Optional[Path] = typer.Option(None, help="Write live progress to this JSON file"),
 ):
     """Camera path and a sparse 3D map for each clip: slam.npz, trajectory.txt (TUM) and map.ply.
     Uses the clip's cached hand tracks to mask the hands out; run `egoannot run` first."""
@@ -124,7 +134,8 @@ def slam(
             typer.echo(f"{c}: video not found at {meta.path}; pass --video", err=True)
             continue
         tracks = load_perception(clip_dir / "perception.npz")[0] if (clip_dir / "perception.npz").exists() else None
-        res = run_slam(meta, tracks, cfg.slam)
+        from .progress import ProgressFile
+        res = run_slam(meta, tracks, cfg.slam, ProgressFile(progress) if progress else None)
         files = save_slam(res, clip_dir, meta)
         ann.stats["slam"] = res["stats"]
         (clip_dir / "annotation.json").write_text(ann.model_dump_json(indent=2), encoding="utf-8")
@@ -143,13 +154,28 @@ def render(
     end: float = typer.Option(0.0, help="Last second to render; 0 = to the end"),
     codec: str = typer.Option("mp4v", help="mp4v = small file for Windows players and VLC; h264 = plays anywhere, much larger"),
     video: Optional[Path] = typer.Option(None, help="Where the source video is now, if it has moved (one clip only)"),
+    progress: Optional[Path] = typer.Option(None, help="Write live progress to this JSON file"),
 ):
     """Write annotated.mp4 for each clip: the footage with hands, steps, checks and a timeline drawn on."""
     from .render import render_clip
 
     clips = [clip] if clip else [p.parent.name for p in sorted(out.glob("*/annotation.json"))]
     for c in clips:
-        typer.echo(f"{c}: {render_clip(out, c, width=width, start_s=start, end_s=end, codec=codec, video=video, every=every)}")
+        from .progress import ProgressFile
+        dest = render_clip(out, c, width=width, start_s=start, end_s=end, codec=codec, video=video, every=every,
+                           progress=ProgressFile(progress) if progress else None)
+        typer.echo(f"{c}: {dest}")
+
+
+@app.command()
+def studio(
+    port: int = typer.Option(8765, help="Port on this machine"),
+    root: Path = typer.Option(Path("."), help="Project folder holding output/, samples/ and configs/"),
+):
+    """Open the Annotation Studio: a local web page for running the pipeline and reading its results."""
+    from .studio.server import serve
+    typer.echo(f"Annotation Studio: http://127.0.0.1:{port}  (Ctrl+C to stop)")
+    serve(root, port=port)
 
 
 if __name__ == "__main__":
