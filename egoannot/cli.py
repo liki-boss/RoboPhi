@@ -239,6 +239,11 @@ from .stereo.cli import app as _stereo_app  # noqa: E402
 
 app.add_typer(_stereo_app, name="stereo")
 
+# Harbor tasks whose answers the stereo pipeline measured: egoannot bench build|validate
+from .bench.cli import app as _bench_app  # noqa: E402
+
+app.add_typer(_bench_app, name="bench")
+
 
 if __name__ == "__main__":
     app()

@@ -1,0 +1,77 @@
+"""egoannot bench build | validate
+
+    egoannot bench build output_stereo/<take_id> samples_stereo/<folder> --out bench/<name>
+    egoannot bench validate bench/<name>
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Optional
+
+import typer
+
+app = typer.Typer(add_completion=False, help="Build Harbor tasks whose answers the stereo pipeline measured, and check them.")
+
+
+@app.command()
+def build(output: Path = typer.Argument(..., help="The take's stereo output folder (output_stereo/<take_id>)"),
+          folder: Path = typer.Argument(..., help="The folder holding the take's videos"),
+          out: Path = typer.Option(..., help="Where to write the tasks"),
+          take: Optional[str] = typer.Option(None, help="takeNNNN, if the folder holds several takes"),
+          families: str = typer.Option("depth,motion,grip", help="Comma-separated task kinds; contact and timing are "
+                                       "experimental (the fingertip gap goes wrong at surface edges)"),
+          max_per_family: int = typer.Option(40, help="At most this many tasks of each kind"),
+          width: int = typer.Option(1024, help="Image width in pixels"),
+          views: str = typer.Option("L", help="L = left lens only; LR = both lenses per moment"),
+          dry_run: bool = typer.Option(False, help="Only report what would be built")) -> None:
+    """Pick clear-cut moments from a processed take and write them as Harbor tasks with a manifest."""
+    from ..stereo.ingest import scan_folder
+    from .measure import BenchParams, TakeData, find_tasks
+    from .package import build_tasks
+
+    if views not in ("L", "LR"):
+        raise typer.BadParameter("views must be L or LR")
+    td = TakeData(output)
+    fams = tuple(f.strip() for f in families.split(",") if f.strip())
+    p = BenchParams(families=fams, max_per_family=max_per_family)
+    chosen, report = find_tasks(td, p)
+    for fam, r in report.get("families", {}).items():
+        typer.echo(f"{fam:8s} candidates {r['candidates']:5d}  head steady {r['head_steady']:5d}  selected {r['selected']:3d}  "
+                   f"answers {r['answers']}")
+    if report.get("skipped"):
+        typer.echo(f"Skipped: {report['skipped']}")
+        raise typer.Exit(1)
+    if dry_run:
+        return
+    takes = scan_folder(folder.resolve())
+    if take:
+        takes = [t for t in takes if t.base == take.lower()]
+    if len(takes) != 1:
+        raise typer.BadParameter(f"expected one take in {folder}, found {len(takes)}")
+    m = build_tasks(td, takes[0].files, chosen, out, report, width=width, views=views, progress=typer.echo)
+    typer.echo(f"Wrote {len(m['tasks'])} tasks to {out} (manifest {m['id']})")
+
+
+@app.command()
+def validate(tasks: Path = typer.Argument(..., help="Folder of tasks written by `bench build`"),
+             docker: bool = typer.Option(True, help="Also run Harbor's nop and oracle agents in Docker"),
+             harbor: Optional[str] = typer.Option(None, help="Path to the harbor executable"),
+             n_concurrent: int = typer.Option(4, help="Harbor trials at once"),
+             jobs: Optional[Path] = typer.Option(None, help="Harbor jobs folder (default: <tasks>_jobs)")) -> None:
+    """Structure and leak checks, grader mutants, and Harbor nop (must score 0) / oracle (must score 1)."""
+    from .validate import validate as run
+
+    res = run(tasks, harbor=harbor, run_docker=docker, n_concurrent=n_concurrent, jobs=jobs, progress=typer.echo)
+    typer.echo(f"tasks {res['tasks']}  structure problems {len(res['structure'])}  "
+               f"grader cases {res['mutant_cases']} (failed {res['mutant_failures']})")
+    for agent, r in res.get("harbor", {}).items():
+        if agent == "skipped":
+            typer.echo(f"harbor skipped: {r}")
+        else:
+            typer.echo(f"harbor {agent:6s} trials {r['trials']}  wrong {len(r['wrong'])}  ({r['job_dir']})")
+    if res["structure"]:
+        typer.echo(json.dumps(res["structure"], indent=1)[:3000])
+    typer.echo("VALID" if res["valid"] else "NOT VALID")
+    if not res["valid"]:
+        raise typer.Exit(1)

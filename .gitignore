@@ -16,6 +16,7 @@ output/
 output_baseline/
 samples_stereo/
 output_stereo/
+bench_out/
 models/
 graphify-out/
 .graphifyignore
