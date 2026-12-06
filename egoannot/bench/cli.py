@@ -54,6 +54,36 @@ def build(output: Path = typer.Argument(..., help="The take's stereo output fold
 
 
 @app.command()
+def evaluate(tasks: list[Path] = typer.Argument(..., help="One or more task folders written by `bench build`"),
+             model: list[str] = typer.Option(..., help="Gemini model id; repeat for several"),
+             out: Path = typer.Option(Path("bench_out/eval"), help="Where runs and the summary go"),
+             take_output: Optional[Path] = typer.Option(None, help="The take's stereo output, for the depth height check"),
+             n_concurrent: int = typer.Option(4, help="Harbor trials at once"),
+             harbor: Optional[str] = typer.Option(None, help="Path to the harbor executable"),
+             summary_only: bool = typer.Option(False, help="Only rebuild the summary from earlier runs"),
+             collect: bool = typer.Option(False, help="Don't run: read each (model, folder) job as far as it got "
+                                                     "(for a run that was stopped), then summarise")) -> None:
+    """Run each model on each task folder through Harbor (Gemini agent) and summarise what they get right."""
+    from .evaluate import collect_partial, run_model, summarise
+
+    if collect:
+        for t in tasks:
+            for m in model:
+                run = collect_partial(t, m, out)
+                typer.echo(f"{m} on {t}: {len(run['rows'])}/{run['tasks_in_folder']} trials finished")
+    elif not summary_only:
+        for t in tasks:
+            for m in model:
+                typer.echo(f"Harbor: {m} on {t}")
+                run = run_model(t, m, out, harbor=harbor, n_concurrent=n_concurrent)
+                ok = sum(1 for r in run["rows"] if r["reward"] == 1.0)
+                bad = sum(1 for r in run["rows"] if r["crashed"])
+                typer.echo(f"  {ok}/{len(run['rows'])} right, {bad} crashed")
+    summarise(out, take_output)
+    typer.echo((out / "summary.md").read_text(encoding="utf-8"))
+
+
+@app.command()
 def validate(tasks: Path = typer.Argument(..., help="Folder of tasks written by `bench build`"),
              docker: bool = typer.Option(True, help="Also run Harbor's nop and oracle agents in Docker"),
              harbor: Optional[str] = typer.Option(None, help="Path to the harbor executable"),

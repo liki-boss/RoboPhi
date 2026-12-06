@@ -311,11 +311,55 @@ the one that uses it. The studio's parameter panel edits the same settings and s
 import `tasks.json`. The video is the take's proxy (`output_stereo/<take>/proxy_L.mp4`); with Label
 Studio's local file serving pointed at the RoboPhi folder the default URL prefix works as is.
 
+## Benchmark tasks for Harbor (task factory)
+
+Turns a processed stereo take into visual questions about the wearer's hands whose answers the stereo camera
+**measured** (no human labels), packaged as [Harbor](https://harborframework.com) 0.25 tasks, validated, and run
+against vision-language models. Design, assumptions and results: [TECHNICAL.md](TECHNICAL.md).
+
+| Task type | Question (one per task) | Answer measured from |
+|---|---|---|
+| depth | Which hand is closer to the camera? | 3D palm distance, both eyes |
+| grip | In which of two images is this hand's thumb-index gap wider? | 3D thumb-tip to index-tip distance |
+| motion | Which hand moves more over these images? | palm speed with head rotation removed (gyro) |
+| contact, timing | experimental, off by default | fingertip-to-surface gap (unreliable at surface edges) |
+
+**Run it from scratch** (Docker running; Harbor 0.25 in its own Python 3.12+ environment: `pip install -r docker/harbor-requirements.txt`, the exact versions it was tested with):
+
+```powershell
+docker build -t robophi .
+# 1. the stereo pipeline on the 25-second demo take (samples_stereo/demo, from the release assets)
+docker run --rm -v "${PWD}\samples_stereo\demo:/app/samples_stereo/demo" -v "${PWD}\output_stereo:/app/output_stereo" robophi egoannot stereo run samples_stereo/demo --provider none
+# 2. pick clear-cut moments and write Harbor tasks (+ manifest.json)
+docker run --rm -v "${PWD}:/work" -w /work robophi egoannot bench build output_stereo/demo-take0006 samples_stereo/demo --out bench_out/demo
+# 3. validate: structure and leak checks, grader mutants, Harbor nop (must score 0) and oracle (must score 1)
+egoannot bench validate bench_out/demo
+# 4. evaluate models through Harbor (needs GEMINI_API_KEY in .env)
+egoannot bench evaluate bench_out/demo --model gemini-3.8-flash --out bench_out/eval_demo
+```
+
+Steps 3 and 4 run on the host because they drive Harbor, which starts its own containers. Any Harbor command works
+on the tasks directly, e.g. `harbor run -p bench_out/demo -a oracle -k 1 -o jobs -y`, or with the Gemini agent:
+`-a harbor_agents.gemini_vlm:GeminiVLMAgent -m gemini-3.8-flash` (repository root on `PYTHONPATH`).
+
+**What one task holds.** `instruction.md` (the question and the answer format, the only text the agent sees);
+`environment/` (a pinned `ubuntu:24.04` image with the images in `/app/frames/`: faces blurred, no metadata, nothing
+else); `tests/` (a standard-library grader in its own pinned `python:3.12-slim` container with no network; it reads
+only the artifact `/app/answer.json`); `solution/solve.sh` (the measured answer, for Harbor's oracle); `task.toml`
+(source take, frame times, the measurements, the calibration verdict and the pipeline commit).
+
+**What makes a moment a task.** The take's calibration check passed; both eyes placed the hand in every frame used;
+the head turned under 30 deg/s (sharp images); the measurement is far from the decision line (e.g. palms 8 cm apart
+or more) and the neighbouring frames agree; tasks of one type are 2 s apart; answers are balanced, so always giving
+one answer scores exactly 50%. Selection is seeded per take, so a build is repeatable.
+
 ## Layout
 
 | Path | What it holds |
 |---|---|
 | `egoannot/` | The pipeline package |
+| `egoannot/bench/` | The task factory: `measure.py` (moments), `package.py` (Harbor tasks), `grader.py`, `validate.py`, `evaluate.py` |
+| `harbor_agents/` | `gemini_vlm.py`: a Harbor agent that answers a task with a Gemini vision model |
 | `egoannot/studio/` | The Annotation Studio: server (`server.py`, `jobs.py`) and web page (`static/`) |
 | `tests/` | Automated tests |
 | `egoannot/stereo/` | The stereo pipeline (Trinet readers, stages, studio API) |

@@ -24,6 +24,9 @@ export = ["mcap>=1.1"]
 stereo = ["mediapipe", "onnxruntime", "mcap>=1.1"]
 # the .rrd recording and "Open in Rerun"
 viz = ["rerun-sdk"]
+# benchmark tasks: validate and evaluate drive Harbor (usually installed in its own environment, see
+# docker/harbor-requirements.txt; harbor_agents/ is imported by Harbor with the repository root on PYTHONPATH)
+bench = ["harbor==0.25.0"]
 
 [project.scripts]
 egoannot = "egoannot.cli:app"

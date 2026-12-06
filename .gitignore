@@ -20,6 +20,13 @@ bench_out/
 models/
 graphify-out/
 .graphifyignore
-CLAUDE.md
 uploads/
+
+# Claude and other AI-assistant tooling, and submission material (deck, video notes, zips)
 .claude/
+CLAUDE.md
+CLAUDE.local.md
+.mcp.json
+.claudeignore
+submission/
+*.pptx

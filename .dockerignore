@@ -16,3 +16,6 @@ uploads
 out
 .claude
 CLAUDE.md
+bench_out
+submission
+*.pptx

@@ -117,28 +117,35 @@ def find_harbor(explicit: str | None = None) -> str | None:
     return None
 
 
-def run_harbor(tasks: Path, agent: str, jobs: Path, harbor: str, n_concurrent: int = 4, timeout_s: int = 7200) -> dict:
+def run_harbor(tasks: Path, agent: str, jobs: Path, harbor: str, n_concurrent: int = 4, timeout_s: int = 7200,
+               model: str | None = None, env_extra: dict | None = None) -> dict:
     """One Harbor job over the whole folder with the given agent; {task name: reward or None (crashed)} + the job dir."""
     jobs.mkdir(parents=True, exist_ok=True)
     before = {p.name for p in jobs.iterdir()}
-    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", **(env_extra or {}))
     docker_bin = Path(r"C:\Program Files\Docker\Docker\resources\bin")
     if docker_bin.exists() and str(docker_bin) not in env.get("PATH", ""):
         env["PATH"] = str(docker_bin) + os.pathsep + env.get("PATH", "")
     cmd = [harbor, "run", "-p", str(tasks), "-a", agent, "-k", "1", "-n", str(n_concurrent), "-o", str(jobs), "--no-delete", "-y"]
+    if model:
+        cmd += ["-m", model]
     proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=timeout_s)
     new = sorted(p for p in jobs.iterdir() if p.name not in before and p.is_dir())
     if not new:
         raise RuntimeError(f"harbor wrote no job (exit {proc.returncode}): {proc.stdout[-2000:]} {proc.stderr[-2000:]}")
-    job = new[-1]
+    return {"job_dir": str(new[-1]), "exit_code": proc.returncode, "trials": read_job(new[-1])}
+
+
+def read_job(job: Path) -> dict:
+    """{task name: {reward (None if crashed), exception, trial_dir}} for every finished trial in a Harbor job dir."""
     rewards: dict = {}
     for r in job.glob("*/result.json"):
         d = json.loads(r.read_text(encoding="utf-8"))
         vr = d.get("verifier_result") or {}
         rew = (vr.get("rewards") or {}).get("reward")
         rewards[d.get("task_name") or r.parent.name] = {"reward": rew, "exception": (d.get("exception_info") or {}).get("exception_type")
-                                                        if d.get("exception_info") else None}
-    return {"job_dir": str(job), "exit_code": proc.returncode, "trials": rewards}
+                                                        if d.get("exception_info") else None, "trial_dir": str(r.parent)}
+    return rewards
 
 
 def validate(tasks: Path, harbor: str | None = None, run_docker: bool = True, n_concurrent: int = 4, jobs: Path | None = None,

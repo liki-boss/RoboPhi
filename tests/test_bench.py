@@ -250,3 +250,63 @@ def test_frames_during_a_fast_head_turn_are_never_used(tmp_path):
 def test_default_families_leave_out_the_gap_tasks(tmp_path):
     chosen, _ = find_tasks(TakeData(_take(tmp_path)), BenchParams())
     assert set(chosen) == {"depth", "motion", "grip"}
+
+
+# ---------------------------------------------------------------- evaluation summary
+def _run(model, views, rows, take="synthetic-take0001"):
+    return {"model": model, "folder": f"s_{views}", "views": views, "take_id": take, "rows": rows}
+
+
+def _row(task, fam, expected, answer, crashed=False, t=1.0, measured=None):
+    return {"task": task, "family": fam, "hand": None, "expected": expected, "answer": answer,
+            "reward": None if crashed else (1.0 if answer == expected else 0.0), "crashed": crashed,
+            "frame_times_s": [t], "measured": measured or {}}
+
+
+def test_wilson_interval():
+    from egoannot.bench.evaluate import wilson
+    lo, hi = wilson(24, 48)
+    assert lo < 0.5 < hi and abs((lo + hi) / 2 - 0.5) < 0.01
+    assert wilson(0, 0) == (0.0, 1.0)
+
+
+def test_summary_counts_crashes_apart_and_pairs_lenses(tmp_path):
+    from egoannot.bench.evaluate import summarise
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    g = {"aperture_mm": [30.0, 80.0]}
+    L = [_row("depth-001", "depth", "left", "left"), _row("depth-002", "depth", "right", "left"),
+         _row("grip-001", "grip", 2, 2, measured=g), _row("grip-002", "grip", 1, None, crashed=True, measured=g)]
+    LR = [_row("depth-001", "depth", "left", "left"), _row("depth-002", "depth", "right", "right"),
+          _row("grip-001", "grip", 2, 1, measured=g), _row("grip-002", "grip", 1, 1, measured=g)]
+    (runs / "m@L.json").write_text(json.dumps(_run("m", "L", L)))
+    (runs / "m@LR.json").write_text(json.dumps(_run("m", "LR", LR)))
+    s = summarise(tmp_path)
+    one = next(r for r in s["runs"] if r["views"] == "L")
+    assert one["overall"] == {**one["overall"], "n": 4, "scored": 3, "correct": 2, "crashed": 1}
+    assert one["by_family"]["grip"]["crashed"] == 1 and one["by_family"]["grip"]["accuracy"] == 1.0
+    p = s["one_vs_two_lenses"][0]
+    assert p["tasks"] == 3 and p["correct_L"] == 2 and p["correct_LR"] == 2
+    assert p["right_only_with_one_lens"] == 1 and p["right_only_with_both"] == 1
+    assert (tmp_path / "summary.md").read_text(encoding="utf-8").startswith("# Model results")
+
+
+def test_depth_height_check_uses_the_lower_palm(tmp_path):
+    from egoannot.bench.evaluate import lower_hand
+    out = tmp_path / "o"
+    out.mkdir()
+    kp_l = np.full((2, 21, 2), 0.5)
+    kp_r = np.full((2, 21, 2), 0.5)
+    kp_l[0, :, 1], kp_r[0, :, 1] = 0.9, 0.3        # frame 0: left palm lower in the image
+    kp_l[1, :, 1], kp_r[1, :, 1] = 0.2, 0.7        # frame 1: right palm lower
+    np.savez(out / "hands3d.npz", t=np.array([0.0, 1.0]), kpL_left=kp_l, kpL_right=kp_r)
+    assert lower_hand(out, 0.0) == "left" and lower_hand(out, 1.0) == "right"
+
+
+def test_agent_reply_cleaning():
+    pytest.importorskip("harbor")
+    from harbor_agents.gemini_vlm import _frame_key, clean_answer
+    assert clean_answer('```json\n{"answer": "left"}\n```') == '{"answer": "left"}'
+    assert clean_answer("left") == "left"                 # not JSON: written as-is, the grader scores it 0
+    names = [Path(n) for n in ("2a.jpg", "1b.jpg", "10a.jpg", "1a.jpg")]
+    assert [p.name for p in sorted(names, key=_frame_key)] == ["1a.jpg", "1b.jpg", "2a.jpg", "10a.jpg"]
