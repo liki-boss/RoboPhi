@@ -1,0 +1,18 @@
+Traceback (most recent call last):
+  File "~\.venvs\harbor\Lib\site-packages\harbor\trial\trial.py", line 609, in run
+    await self._run()
+  File "~\.venvs\harbor\Lib\site-packages\harbor\trial\single_step.py", line 40, in _run
+    await self._run_agent()
+  File "~\.venvs\harbor\Lib\site-packages\harbor\trial\single_step.py", line 76, in _run_agent
+    await self._run_agent_phase(
+  File "~\.venvs\harbor\Lib\site-packages\harbor\trial\trial.py", line 769, in _run_agent_phase
+    await asyncio.wait_for(
+  File "~\AppData\Local\Programs\Python\Python312\Lib\asyncio\tasks.py", line 520, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "harbor_agents\gemini_vlm.py", line 141, in run
+    raise RuntimeError(error)
+RuntimeError: Gemini call failed: HTTP 429: {
+  "error": {
+    "code": 429,
+    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceede

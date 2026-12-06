@@ -1,0 +1,1 @@
+reward 0.0: answered 'left', measured 'right'

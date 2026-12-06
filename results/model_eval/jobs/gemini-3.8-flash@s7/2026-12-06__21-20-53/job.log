@@ -1,0 +1,63 @@
+Agent 'robophi-gemini-vlm' does not declare an options_model; leftover kwargs are ignored
+Agent 'robophi-gemini-vlm' does not declare an options_model; leftover kwargs are ignored
+Skipping image OS validation for hb__2d725f6bad9547be1ede49467d77d828: docker inspect returned 1
+Skipping image OS validation for hb__852d79b155442f29b5a8f223fdf0b19f: docker inspect returned 1
+Collecting main service artifacts
+Skipping image OS validation for hb__1371ccbcee64893def211a2a542104a3: docker inspect returned 1
+Agent 'robophi-gemini-vlm' does not declare an options_model; leftover kwargs are ignored
+Trial depth-002__4qTW4yT failed: Gemini call failed: HTTP 503: {
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "status": "UNAVAILABLE"
+  }
+}
+
+Collecting main service artifacts
+Skipping image OS validation for hb__3d06332ae58a7d3d3200e13c62e27780: docker inspect returned 1
+compose cp failed; retrying download with engine cp: Docker compose command failed for environment sample_07-take0006-depth-002. Command: docker compose --project-name depth-002__4qtw4yt__env --project-directory bench_out\s7\depth-002\environment -f ~\AppData\Local\Temp\tmppsdht4wy\depth-002__4qTW4yT__env-docker-compose-resources.json -f ~\.venvs\harbor\Lib\site-packages\harbor\environments\docker\docker-compose-build.yaml -f ~\AppData\Local\Temp\tmpb4g5x3n9\docker-compose-environment.json -f ~\AppData\Local\Temp\tmpy15z5kpb\docker-compose-mounts.json cp main:/app/answer.json bench_out\eval_s7\jobs\gemini-3.8-flash@s7\2026-12-06__21-20-53\depth-002__4qTW4yT\artifacts\app\answer.json. Return code: 1. Stdout:  depth-002__4qtw4yt__env-main-1 Copying depth-002__4qtw4yt__env-main-1:/app/answer.json to bench_out\eval_s7\jobs\gemini-3.8-flash@s7\2026-12-06__21-20-53\depth-002__4qTW4yT\artifacts\app\answer.json
+Error response from daemon: Could not find the file /app/answer.json in container 2fc5832a766ab3798180007dcc1d7d036bcd407e84e428f6c828f9c65ab61efd
+. Stderr: None. 
+Failed to download artifact '/app/answer.json' from service 'main' (best-effort)
+Traceback (most recent call last):
+  File "~\.venvs\harbor\Lib\site-packages\harbor\trial\trial.py", line 609, in run
+    await self._run()
+  File "~\.venvs\harbor\Lib\site-packages\harbor\trial\single_step.py", line 40, in _run
+    await self._run_agent()
+  File "~\.venvs\harbor\Lib\site-packages\harbor\trial\single_step.py", line 76, in _run_agent
+    await self._run_agent_phase(
+  File "~\.venvs\harbor\Lib\site-packages\harbor\trial\trial.py", line 769, in _run_agent_phase
+    await asyncio.wait_for(
+  File "~\AppData\Local\Programs\Python\Python312\Lib\asyncio\tasks.py", line 520, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "harbor_agents\gemini_vlm.py", line 141, in run
+    raise RuntimeError(error)
+RuntimeError: Gemini call failed: HTTP 503: {
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "status": "UNAVAILABLE"
+  }
+}
+
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "~\.venvs\harbor\Lib\site-packages\harbor\trial\artifact_handler.py", line 351, in _download_artifact
+    await source_env.service_download_file(
+  File "~\.venvs\harbor\Lib\site-packages\harbor\environments\docker\docker.py", line 1319, in service_download_file
+    await self.download_file(source_path, target_path)
+  File "~\.venvs\harbor\Lib\site-packages\harbor\environments\docker\docker.py", line 1304, in download_file
+    await self._platform.download_file(source_path, target_path)
+  File "~\.venvs\harbor\Lib\site-packages\harbor\environments\docker\docker_unix.py", line 278, in download_file
+    await self._download_via_engine_cp(source_path, target_path, service)
+  File "~\.venvs\harbor\Lib\site-packages\harbor\environments\docker\docker_unix.py", line 253, in _download_via_engine_cp
+    await self._engine_cp(f"{container}:{container_path}", str(target_path))
+  File "~\.venvs\harbor\Lib\site-packages\harbor\environments\docker\docker_unix.py", line 244, in _engine_cp
+    raise RuntimeError(
+RuntimeError: Engine cp failed ('2fc5832a766a:/app/answer.json' -> 'bench_out\\eval_s7\\jobs\\gemini-3.8-flash@s7\\2026-12-06__21-20-53\\depth-002__4qTW4yT\\artifacts\\app\\answer.json'): Error response from daemon: Could not find the file /app/answer.json in container 2fc5832a766a
+
+Not retrying trial because the maximum number of retries has been reached
+Agent 'robophi-gemini-vlm' does not declare an options_model; leftover kwargs are ignored

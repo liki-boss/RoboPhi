@@ -1,0 +1,348 @@
+{
+ "model": "gemini-3-flash-preview",
+ "tasks_dir": "bench_out\\s7",
+ "folder": "s7",
+ "views": "L",
+ "take_id": "sample_07-take0006",
+ "manifest_id": "b1998da7-7a98-59a9-b8ea-24d7a8ad7e69",
+ "job_dir": "bench_out\\eval_s7\\jobs\\gemini-3-flash-preview@s7\\2026-12-06__21-21-53",
+ "tasks_in_folder": 48,
+ "rows": [
+  {
+   "task": "depth-001",
+   "family": "depth",
+   "hand": null,
+   "expected": "right",
+   "measured": {
+    "palm_distance_m": {
+     "left": 0.675,
+     "right": 0.379
+    }
+   },
+   "frame_times_s": [
+    1.6
+   ],
+   "answer": "right",
+   "reward": 1.0,
+   "why": "correct",
+   "crashed": false,
+   "exception": null,
+   "reply": "{\"answer\": \"right\"}",
+   "error": "",
+   "tokens_in": 1305,
+   "tokens_think": 658
+  },
+  {
+   "task": "depth-002",
+   "family": "depth",
+   "hand": null,
+   "expected": "right",
+   "measured": {
+    "palm_distance_m": {
+     "left": 0.525,
+     "right": 0.37
+    }
+   },
+   "frame_times_s": [
+    16.6
+   ],
+   "answer": "left",
+   "reward": 0.0,
+   "why": "answered 'left', measured 'right'",
+   "crashed": false,
+   "exception": null,
+   "reply": "{\"answer\": \"left\"}",
+   "error": "",
+   "tokens_in": 1305,
+   "tokens_think": 1173
+  },
+  {
+   "task": "depth-003",
+   "family": "depth",
+   "hand": null,
+   "expected": "left",
+   "measured": {
+    "palm_distance_m": {
+     "left": 0.415,
+     "right": 0.574
+    }
+   },
+   "frame_times_s": [
+    18.6
+   ],
+   "answer": "left",
+   "reward": 1.0,
+   "why": "correct",
+   "crashed": false,
+   "exception": null,
+   "reply": "{\"answer\": \"left\"}",
+   "error": "",
+   "tokens_in": 1305,
+   "tokens_think": 652
+  },
+  {
+   "task": "depth-004",
+   "family": "depth",
+   "hand": null,
+   "expected": "right",
+   "measured": {
+    "palm_distance_m": {
+     "left": 0.515,
+     "right": 0.373
+    }
+   },
+   "frame_times_s": [
+    20.6
+   ],
+   "answer": "right",
+   "reward": 1.0,
+   "why": "correct",
+   "crashed": false,
+   "exception": null,
+   "reply": "{\"answer\": \"right\"}",
+   "error": "",
+   "tokens_in": 1305,
+   "tokens_think": 332
+  },
+  {
+   "task": "depth-005",
+   "family": "depth",
+   "hand": null,
+   "expected": "left",
+   "measured": {
+    "palm_distance_m": {
+     "left": 0.434,
+     "right": 0.532
+    }
+   },
+   "frame_times_s": [
+    24.6
+   ],
+   "answer": "left",
+   "reward": 1.0,
+   "why": "correct",
+   "crashed": false,
+   "exception": null,
+   "reply": "{\"answer\": \"left\"}",
+   "error": "",
+   "tokens_in": 1305,
+   "tokens_think": 1139
+  },
+  {
+   "task": "depth-006",
+   "family": "depth",
+   "hand": null,
+   "expected": "left",
+   "measured": {
+    "palm_distance_m": {
+     "left": 0.457,
+     "right": 0.562
+    }
+   },
+   "frame_times_s": [
+    31.6
+   ],
+   "answer": "left",
+   "reward": 1.0,
+   "why": "correct",
+   "crashed": false,
+   "exception": null,
+   "reply": "{\"answer\": \"left\"}",
+   "error": "",
+   "tokens_in": 1305,
+   "tokens_think": 797
+  },
+  {
+   "task": "depth-007",
+   "family": "depth",
+   "hand": null,
+   "expected": "left",
+   "measured": {
+    "palm_distance_m": {
+     "left": 0.423,
+     "right": 0.537
+    }
+   },
+   "frame_times_s": [
+    38.6
+   ],
+   "answer": "left",
+   "reward": 1.0,
+   "why": "correct",
+   "crashed": false,
+   "exception": null,
+   "reply": "{\"answer\": \"left\"}",
+   "error": "",
+   "tokens_in": 1305,
+   "tokens_think": 2644
+  },
+  {
+   "task": "depth-008",
+   "family": "depth",
+   "hand": null,
+   "expected": "right",
+   "measured": {
+    "palm_distance_m": {
+     "left": 0.488,
+     "right": 0.358
+    }
+   },
+   "frame_times_s": [
+    40.6
+   ],
+   "answer": "left",
+   "reward": 0.0,
+   "why": "answered 'left', measured 'right'",
+   "crashed": false,
+   "exception": null,
+   "reply": "{\"answer\": \"left\"}",
+   "error": "",
+   "tokens_in": 1305,
+   "tokens_think": 833
+  },
+  {
+   "task": "depth-009",
+   "family": "depth",
+   "hand": null,
+   "expected": "left",
+   "measured": {
+    "palm_distance_m": {
+     "left": 0.446,
+     "right": 0.576
+    }
+   },
+   "frame_times_s": [
+    43.4
+   ],
+   "answer": "left",
+   "reward": 1.0,
+   "why": "correct",
+   "crashed": false,
+   "exception": null,
+   "reply": "{\"answer\": \"left\"}",
+   "error": "",
+   "tokens_in": 1305,
+   "tokens_think": 602
+  },
+  {
+   "task": "depth-010",
+   "family": "depth",
+   "hand": null,
+   "expected": "left",
+   "measured": {
+    "palm_distance_m": {
+     "left": 0.427,
+     "right": 0.534
+    }
+   },
+   "frame_times_s": [
+    51.8
+   ],
+   "answer": "left",
+   "reward": 1.0,
+   "why": "correct",
+   "crashed": false,
+   "exception": null,
+   "reply": "{\"answer\": \"left\"}",
+   "error": "",
+   "tokens_in": 1305,
+   "tokens_think": 1038
+  },
+  {
+   "task": "depth-011",
+   "family": "depth",
+   "hand": null,
+   "expected": "right",
+   "measured": {
+    "palm_distance_m": {
+     "left": 0.539,
+     "right": 0.335
+    }
+   },
+   "frame_times_s": [
+    54.2
+   ],
+   "answer": "left",
+   "reward": 0.0,
+   "why": "answered 'left', measured 'right'",
+   "crashed": false,
+   "exception": null,
+   "reply": "{\"answer\": \"left\"}",
+   "error": "",
+   "tokens_in": 1305,
+   "tokens_think": 695
+  },
+  {
+   "task": "depth-012",
+   "family": "depth",
+   "hand": null,
+   "expected": "left",
+   "measured": {
+    "palm_distance_m": {
+     "left": 0.452,
+     "right": 0.538
+    }
+   },
+   "frame_times_s": [
+    59.0
+   ],
+   "answer": "left",
+   "reward": 1.0,
+   "why": "correct",
+   "crashed": false,
+   "exception": null,
+   "reply": "{\"answer\": \"left\"}",
+   "error": "",
+   "tokens_in": 1305,
+   "tokens_think": 491
+  },
+  {
+   "task": "depth-013",
+   "family": "depth",
+   "hand": null,
+   "expected": "right",
+   "measured": {
+    "palm_distance_m": {
+     "left": 0.504,
+     "right": 0.38
+    }
+   },
+   "frame_times_s": [
+    61.0
+   ],
+   "answer": null,
+   "reward": null,
+   "why": null,
+   "crashed": true,
+   "exception": "RuntimeError",
+   "reply": "",
+   "error": "Gemini call failed: HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceede",
+   "tokens_in": null,
+   "tokens_think": null
+  },
+  {
+   "task": "depth-014",
+   "family": "depth",
+   "hand": null,
+   "expected": "right",
+   "measured": {
+    "palm_distance_m": {
+     "left": 0.468,
+     "right": 0.367
+    }
+   },
+   "frame_times_s": [
+    63.0
+   ],
+   "answer": null,
+   "reward": null,
+   "why": null,
+   "crashed": true,
+   "exception": "RuntimeError",
+   "reply": "",
+   "error": "Gemini call failed: HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceede",
+   "tokens_in": null,
+   "tokens_think": null
+  }
+ ]
+}

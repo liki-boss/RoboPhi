@@ -1,0 +1,65 @@
+{
+    "id": "6bc9518d-68db-407e-82e6-57bb9dc52c5c",
+    "started_at": "2026-12-06T21:23:21.789804",
+    "updated_at": "2026-12-06T16:36:16.349081Z",
+    "finished_at": null,
+    "n_total_trials": 48,
+    "stats": {
+        "n_completed_trials": 22,
+        "n_errored_trials": 1,
+        "n_running_trials": 2,
+        "n_pending_trials": 24,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "robophi-gemini-vlm__gemini-robotics-er-2-preview__s7": {
+                "n_trials": 21,
+                "n_errors": 1,
+                "metrics": [
+                    {
+                        "mean": 0.9090909090909091
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "1.0": [
+                            "depth-002__oEjFyWn",
+                            "depth-001__udTqvBv",
+                            "depth-004__FFUTTJ6",
+                            "depth-003__GW6aMoG",
+                            "depth-005__CHp2TKC",
+                            "depth-006__ygBCDRX",
+                            "depth-008__tNqbxQj",
+                            "depth-007__KiYXQUB",
+                            "depth-009__DaRWqj4",
+                            "depth-010__oCRQ8L3",
+                            "depth-011__DrfAkHC",
+                            "depth-012__uWnZ6up",
+                            "depth-013__8LFe3NA",
+                            "depth-014__ZCp5bqA",
+                            "depth-015__tSJkJ69",
+                            "depth-016__onetsoT",
+                            "depth-018__rZab8Ws",
+                            "depth-019__qSvvRqp",
+                            "depth-020__qSkdfUU",
+                            "grip-001__FSoZf3S"
+                        ],
+                        "0.0": [
+                            "depth-017__bAuCupS"
+                        ]
+                    }
+                },
+                "exception_stats": {
+                    "RuntimeError": [
+                        "grip-002__cGDzkcH"
+                    ]
+                }
+            }
+        },
+        "n_input_tokens": 28519,
+        "n_cache_tokens": null,
+        "n_output_tokens": 24484,
+        "cost_usd": null
+    }
+}

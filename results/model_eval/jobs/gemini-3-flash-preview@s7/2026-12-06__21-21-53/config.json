@@ -1,0 +1,20 @@
+{
+    "job_name": "2026-12-06__21-21-53",
+    "jobs_dir": "bench_out\\eval_s7\\jobs\\gemini-3-flash-preview@s7",
+    "n_concurrent_trials": 2,
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "agents": [
+        {
+            "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+            "model_name": "gemini-3-flash-preview"
+        }
+    ],
+    "datasets": [
+        {
+            "path": "bench_out\\s7"
+        }
+    ]
+}

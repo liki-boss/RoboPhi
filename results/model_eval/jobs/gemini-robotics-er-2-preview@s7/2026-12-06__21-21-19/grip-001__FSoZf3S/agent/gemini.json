@@ -1,0 +1,30 @@
+{
+ "model": "gemini-robotics-er-2-preview",
+ "frames": [
+  "1.jpg",
+  "2.jpg"
+ ],
+ "seconds": 6.32,
+ "reply": "{\"answer\": 2}",
+ "answer_written": "{\"answer\": 2}",
+ "error": "",
+ "usage": {
+  "promptTokenCount": 2419,
+  "candidatesTokenCount": 6,
+  "totalTokenCount": 3383,
+  "promptTokensDetails": [
+   {
+    "modality": "TEXT",
+    "tokenCount": 219
+   },
+   {
+    "modality": "IMAGE",
+    "tokenCount": 2200
+   }
+  ],
+  "thoughtsTokenCount": 958,
+  "serviceTier": "standard"
+ },
+ "finish_reason": "STOP",
+ "model_version": "gemini-robotics-er-2-preview"
+}

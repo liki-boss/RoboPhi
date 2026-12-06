@@ -1,0 +1,3 @@
+Skipping image OS validation for hb__3d06332ae58a7d3d3200e13c62e27780: docker inspect returned 1
+Collecting main service artifacts
+Skipping image OS validation for hb__a8525d858525de9402f861f7d70c6923: docker inspect returned 1

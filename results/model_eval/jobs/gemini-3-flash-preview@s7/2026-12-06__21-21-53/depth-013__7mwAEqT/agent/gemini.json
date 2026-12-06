@@ -1,0 +1,13 @@
+{
+ "model": "gemini-3-flash-preview",
+ "frames": [
+  "1.jpg"
+ ],
+ "seconds": 344.13,
+ "reply": "",
+ "answer_written": "",
+ "error": "Gemini call failed: HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceede",
+ "usage": {},
+ "finish_reason": null,
+ "model_version": null
+}

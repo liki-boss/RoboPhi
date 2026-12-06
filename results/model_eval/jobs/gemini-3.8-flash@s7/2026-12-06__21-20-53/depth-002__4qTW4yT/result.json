@@ -1,0 +1,124 @@
+{
+    "id": "d199224f-aa90-477c-bf5d-f06b14eb4894",
+    "task_name": "robophi/sample_07-take0006-depth-002",
+    "trial_name": "depth-002__4qTW4yT",
+    "trial_uri": "bench_out/eval_s7/jobs/gemini-3.8-flash%40s7/2026-12-06__21-20-53/depth-002__4qTW4yT",
+    "task_id": {
+        "path": "bench_out\\s7\\depth-002"
+    },
+    "source": "s7",
+    "task_checksum": "a8b843c6bf894430fbb85518e3a65a27664b4e8a07ccc3834c11e82797de07f7",
+    "config": {
+        "task": {
+            "path": "bench_out\\s7\\depth-002",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": "s7"
+        },
+        "trial_name": "depth-002__4qTW4yT",
+        "trials_dir": "bench_out\\eval_s7\\jobs\\gemini-3.8-flash@s7\\2026-12-06__21-20-53",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+            "import_path": null,
+            "model_name": "gemini-3.8-flash",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {},
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": false,
+            "stream": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "dc7d069d-643d-4c14-8a13-e1686921285e",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "robophi-gemini-vlm",
+        "version": "1.0.0",
+        "model_info": {
+            "name": "gemini-3.8-flash",
+            "provider": "vertex_ai"
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": 0,
+        "cost_usd": null,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": {
+            "model": "gemini-3.8-flash",
+            "error": "Gemini call failed: HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n"
+        }
+    },
+    "verifier_result": null,
+    "verifier_environment_mode": "separate",
+    "exception_info": {
+        "exception_type": "RuntimeError",
+        "exception_message": "Gemini call failed: HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+        "exception_traceback": "Traceback (most recent call last):\n  File \"~\\.venvs\\harbor\\Lib\\site-packages\\harbor\\trial\\trial.py\", line 609, in run\n    await self._run()\n  File \"~\\.venvs\\harbor\\Lib\\site-packages\\harbor\\trial\\single_step.py\", line 40, in _run\n    await self._run_agent()\n  File \"~\\.venvs\\harbor\\Lib\\site-packages\\harbor\\trial\\single_step.py\", line 76, in _run_agent\n    await self._run_agent_phase(\n  File \"~\\.venvs\\harbor\\Lib\\site-packages\\harbor\\trial\\trial.py\", line 769, in _run_agent_phase\n    await asyncio.wait_for(\n  File \"~\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\asyncio\\tasks.py\", line 520, in wait_for\n    return await fut\n           ^^^^^^^^^\n  File \"harbor_agents\\gemini_vlm.py\", line 141, in run\n    raise RuntimeError(error)\nRuntimeError: Gemini call failed: HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n\n",
+        "occurred_at": "2026-12-06T16:03:59.015573Z"
+    },
+    "started_at": "2026-12-06T15:51:53.941003Z",
+    "finished_at": "2026-12-06T16:04:36.942532Z",
+    "environment_setup": {
+        "started_at": "2026-12-06T15:52:00.046713Z",
+        "finished_at": "2026-12-06T15:54:48.960434Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-06T15:54:48.960434Z",
+        "finished_at": "2026-12-06T15:54:48.960434Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-06T15:54:48.961461Z",
+        "finished_at": "2026-12-06T16:03:56.087521Z"
+    },
+    "verifier": null,
+    "step_results": null
+}

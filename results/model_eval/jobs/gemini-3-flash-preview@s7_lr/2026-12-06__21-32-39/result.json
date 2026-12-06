@@ -1,0 +1,48 @@
+{
+    "id": "21e64cf5-d703-4e0b-9870-36894fe8bc10",
+    "started_at": "2026-12-06T21:34:17.477978",
+    "updated_at": "2026-12-06T16:26:18.712877Z",
+    "finished_at": null,
+    "n_total_trials": 48,
+    "stats": {
+        "n_completed_trials": 10,
+        "n_errored_trials": 0,
+        "n_running_trials": 2,
+        "n_pending_trials": 36,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "robophi-gemini-vlm__gemini-3-flash-preview__s7_lr": {
+                "n_trials": 10,
+                "n_errors": 0,
+                "metrics": [
+                    {
+                        "mean": 1.0
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "1.0": [
+                            "depth-002__ALPUVDw",
+                            "depth-001__u8K7RUj",
+                            "depth-003__QwMU8Jy",
+                            "depth-004__y6rREZz",
+                            "depth-005__ptVWfYL",
+                            "depth-006__3nbbqFV",
+                            "depth-007__NFoaL9G",
+                            "depth-008__BGvfAZz",
+                            "depth-009__uAK8DGB",
+                            "depth-010__YLtpx8X"
+                        ]
+                    }
+                },
+                "exception_stats": {}
+            }
+        },
+        "n_input_tokens": 24710,
+        "n_cache_tokens": null,
+        "n_output_tokens": 8757,
+        "cost_usd": null
+    }
+}

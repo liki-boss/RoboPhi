@@ -1,0 +1,30 @@
+{
+ "model": "gemini-3-flash-preview",
+ "frames": [
+  "1a.jpg",
+  "1b.jpg"
+ ],
+ "seconds": 10.15,
+ "reply": "{\"answer\": \"right\"}",
+ "answer_written": "{\"answer\": \"right\"}",
+ "error": "",
+ "usage": {
+  "promptTokenCount": 2471,
+  "candidatesTokenCount": 6,
+  "totalTokenCount": 3855,
+  "promptTokensDetails": [
+   {
+    "modality": "TEXT",
+    "tokenCount": 271
+   },
+   {
+    "modality": "IMAGE",
+    "tokenCount": 2200
+   }
+  ],
+  "thoughtsTokenCount": 1378,
+  "serviceTier": "standard"
+ },
+ "finish_reason": "STOP",
+ "model_version": "gemini-3-flash-preview"
+}

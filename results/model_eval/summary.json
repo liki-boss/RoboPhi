@@ -1,0 +1,235 @@
+{
+ "runs": [
+  {
+   "model": "gemini-3-flash-preview",
+   "folder": "s7",
+   "views": "L",
+   "overall": {
+    "n": 14,
+    "scored": 12,
+    "correct": 9,
+    "crashed": 2,
+    "accuracy": 0.75,
+    "ci95": [
+     0.468,
+     0.911
+    ]
+   },
+   "ran": "14/48",
+   "by_family": {
+    "depth": {
+     "n": 14,
+     "scored": 12,
+     "correct": 9,
+     "crashed": 2,
+     "accuracy": 0.75,
+     "ci95": [
+      0.468,
+      0.911
+     ]
+    }
+   },
+   "answers_given": {
+    "depth": {
+     "right": 2,
+     "left": 10
+    }
+   },
+   "depth_height_check": {
+    "lower_hand_is_closer": {
+     "n": 7,
+     "scored": 7,
+     "correct": 7,
+     "crashed": 0,
+     "accuracy": 1.0,
+     "ci95": [
+      0.646,
+      1.0
+     ]
+    },
+    "lower_hand_is_further": {
+     "n": 5,
+     "scored": 5,
+     "correct": 2,
+     "crashed": 0,
+     "accuracy": 0.4,
+     "ci95": [
+      0.118,
+      0.769
+     ]
+    },
+    "answered_the_lower_hand": "10/12"
+   }
+  },
+  {
+   "model": "gemini-3-flash-preview",
+   "folder": "s7_lr",
+   "views": "LR",
+   "overall": {
+    "n": 10,
+    "scored": 10,
+    "correct": 10,
+    "crashed": 0,
+    "accuracy": 1.0,
+    "ci95": [
+     0.722,
+     1.0
+    ]
+   },
+   "ran": "10/48",
+   "by_family": {
+    "depth": {
+     "n": 10,
+     "scored": 10,
+     "correct": 10,
+     "crashed": 0,
+     "accuracy": 1.0,
+     "ci95": [
+      0.722,
+      1.0
+     ]
+    }
+   },
+   "answers_given": {
+    "depth": {
+     "right": 4,
+     "left": 6
+    }
+   },
+   "depth_height_check": {
+    "lower_hand_is_closer": {
+     "n": 6,
+     "scored": 6,
+     "correct": 6,
+     "crashed": 0,
+     "accuracy": 1.0,
+     "ci95": [
+      0.61,
+      1.0
+     ]
+    },
+    "lower_hand_is_further": {
+     "n": 4,
+     "scored": 4,
+     "correct": 4,
+     "crashed": 0,
+     "accuracy": 1.0,
+     "ci95": [
+      0.51,
+      1.0
+     ]
+    },
+    "answered_the_lower_hand": "6/10"
+   }
+  },
+  {
+   "model": "gemini-robotics-er-2-preview",
+   "folder": "s7",
+   "views": "L",
+   "overall": {
+    "n": 22,
+    "scored": 21,
+    "correct": 20,
+    "crashed": 1,
+    "accuracy": 0.952,
+    "ci95": [
+     0.773,
+     0.992
+    ]
+   },
+   "ran": "22/48",
+   "by_family": {
+    "depth": {
+     "n": 20,
+     "scored": 20,
+     "correct": 19,
+     "crashed": 0,
+     "accuracy": 0.95,
+     "ci95": [
+      0.764,
+      0.991
+     ]
+    },
+    "grip": {
+     "n": 2,
+     "scored": 1,
+     "correct": 1,
+     "crashed": 1,
+     "accuracy": 1.0,
+     "ci95": [
+      0.207,
+      1.0
+     ]
+    }
+   },
+   "answers_given": {
+    "depth": {
+     "right": 9,
+     "left": 11
+    },
+    "grip": {
+     "2": 1
+    }
+   },
+   "depth_height_check": {
+    "lower_hand_is_closer": {
+     "n": 10,
+     "scored": 10,
+     "correct": 10,
+     "crashed": 0,
+     "accuracy": 1.0,
+     "ci95": [
+      0.722,
+      1.0
+     ]
+    },
+    "lower_hand_is_further": {
+     "n": 10,
+     "scored": 10,
+     "correct": 9,
+     "crashed": 0,
+     "accuracy": 0.9,
+     "ci95": [
+      0.596,
+      0.982
+     ]
+    },
+    "answered_the_lower_hand": "11/20"
+   },
+   "grip_by_difference": {
+    "25-40 mm": {
+     "n": 1,
+     "scored": 1,
+     "correct": 1,
+     "crashed": 0,
+     "accuracy": 1.0,
+     "ci95": [
+      0.207,
+      1.0
+     ]
+    },
+    "40+ mm": {
+     "n": 0,
+     "scored": 0,
+     "correct": 0,
+     "crashed": 0,
+     "accuracy": null,
+     "ci95": [
+      0.0,
+      1.0
+     ]
+    }
+   }
+  }
+ ],
+ "one_vs_two_lenses": [
+  {
+   "model": "gemini-3-flash-preview",
+   "tasks": 10,
+   "correct_L": 8,
+   "correct_LR": 10,
+   "right_only_with_one_lens": 0,
+   "right_only_with_both": 2
+  }
+ ]
+}

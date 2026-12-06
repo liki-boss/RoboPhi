@@ -1,0 +1,17 @@
+{
+    "task": {
+        "path": "bench_out\\s7\\depth-016",
+        "source": "s7"
+    },
+    "trial_name": "depth-016__aQR8WJj",
+    "trials_dir": "bench_out\\eval_s7\\jobs\\gemini-3-flash-preview@s7\\2026-12-06__21-21-53",
+    "agent": {
+        "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+        "model_name": "gemini-3-flash-preview"
+    },
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "54a4c3fc-09aa-43c2-94f7-02ea8410cd8e"
+}

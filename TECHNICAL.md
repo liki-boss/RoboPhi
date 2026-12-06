@@ -124,8 +124,8 @@ sample-output archive).
 
 Run on Dec 6, 2026 through Harbor with our Gemini agent (`harbor_agents/gemini_vlm.py`): one call per task, the
 model sees only the instruction and the images. Every task type is balanced, so chance is 50%. Brackets are 95%
-Wilson intervals. The full tables, per-task answers and Harbor job logs are in the sample outputs
-(`model_results/summary.md`).
+Wilson intervals. The full tables, per-task answers and Harbor job logs are in
+[`results/model_eval/`](results/model_eval/) (start with `summary.md`).
 
 **This is a first look, not a leaderboard.** Each model had about 25 calls a day on the free API tier, so every run
 stopped when its quota ran out, partway through the 48 tasks (the tasks run in name order, so almost all scored

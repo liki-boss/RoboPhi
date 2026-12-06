@@ -1,0 +1,126 @@
+{
+    "id": "4b3415ac-fc45-4de4-9228-868ceeb12787",
+    "task_name": "robophi/sample_07-take0006-depth-001",
+    "trial_name": "depth-001__u8K7RUj",
+    "trial_uri": "bench_out/eval_s7/jobs/gemini-3-flash-preview%40s7_lr/2026-12-06__21-32-39/depth-001__u8K7RUj",
+    "task_id": {
+        "path": "bench_out\\s7_lr\\depth-001"
+    },
+    "source": "s7_lr",
+    "task_checksum": "89157d30ac393bb2cd78a7825b667a3917608284f42d7ea670757d6d4e431df3",
+    "config": {
+        "task": {
+            "path": "bench_out\\s7_lr\\depth-001",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": "s7_lr"
+        },
+        "trial_name": "depth-001__u8K7RUj",
+        "trials_dir": "bench_out\\eval_s7\\jobs\\gemini-3-flash-preview@s7_lr\\2026-12-06__21-32-39",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+            "import_path": null,
+            "model_name": "gemini-3-flash-preview",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {},
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": false,
+            "stream": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "21e64cf5-d703-4e0b-9870-36894fe8bc10",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "robophi-gemini-vlm",
+        "version": "1.0.0",
+        "model_info": {
+            "name": "gemini-3-flash-preview",
+            "provider": "vertex_ai"
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 2471,
+        "n_cache_tokens": null,
+        "n_output_tokens": 602,
+        "cost_usd": null,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": {
+            "model": "gemini-3-flash-preview",
+            "error": ""
+        }
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 1.0
+        }
+    },
+    "verifier_environment_mode": "separate",
+    "exception_info": null,
+    "started_at": "2026-12-06T16:04:49.574340Z",
+    "finished_at": "2026-12-06T16:13:48.951493Z",
+    "environment_setup": {
+        "started_at": "2026-12-06T16:04:51.672831Z",
+        "finished_at": "2026-12-06T16:06:56.991648Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-06T16:06:56.991746Z",
+        "finished_at": "2026-12-06T16:06:56.991968Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-06T16:06:56.992537Z",
+        "finished_at": "2026-12-06T16:07:11.644498Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-06T16:08:20.930421Z",
+        "finished_at": "2026-12-06T16:13:48.951493Z"
+    },
+    "step_results": null
+}

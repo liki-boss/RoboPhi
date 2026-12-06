@@ -1,0 +1,17 @@
+{
+    "task": {
+        "path": "bench_out\\s7\\grip-004",
+        "source": "s7"
+    },
+    "trial_name": "grip-004__PB6uiEj",
+    "trials_dir": "bench_out\\eval_s7\\jobs\\gemini-robotics-er-2-preview@s7\\2026-12-06__21-21-19",
+    "agent": {
+        "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+        "model_name": "gemini-robotics-er-2-preview"
+    },
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "6bc9518d-68db-407e-82e6-57bb9dc52c5c"
+}

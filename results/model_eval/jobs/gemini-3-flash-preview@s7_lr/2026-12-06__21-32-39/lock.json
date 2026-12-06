@@ -1,0 +1,1949 @@
+{
+    "schema_version": 3,
+    "created_at": "2026-12-06T16:04:46.377674Z",
+    "harbor": {
+        "version": "0.25.0",
+        "is_editable": false
+    },
+    "n_concurrent_trials": 2,
+    "retry": {
+        "max_retries": 0,
+        "exclude_exceptions": [
+            "VerifierOutputParseError",
+            "ApiUsageLimitError",
+            "AgentTimeoutError",
+            "UnsupportedModelParametersError",
+            "VerifierTimeoutError",
+            "ModelNotFoundError",
+            "AgentAuthenticationError",
+            "RewardFileEmptyError",
+            "AgentSafetyRefusalError",
+            "RewardFileNotFoundError"
+        ],
+        "wait_multiplier": 1.0,
+        "min_wait_sec": 1.0,
+        "max_wait_sec": 60.0
+    },
+    "trials": [
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-001",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:e53b7fe10d16415339bbd96761baef8754be41b84b5a10c0022f44773c195147",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-001"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-002",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:f9da51438c8e3e14163e7880bf4822d9fd1e69df7cab2bc0102dd4239e07228a",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-002"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-003",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:0d8f653a9caa738be177c33b7826f09df011d9e6c2035982713b12c1bbba5d6a",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-003"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-004",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:7bd483f247fdfb44ea3546a0980f2d12acca723204d3142514858023bc463b54",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-004"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-005",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:19017f58a3bbcebfd15843f9623e54d66174e380a0ff49c516331daed26eb69d",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-005"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-006",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:5fb19b44287f0484cd7590cfd00bca665246a7272df31d114a267a31f35fa37f",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-006"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-007",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:bd399dfe97f0e29c79c3024c22c70c8bbf88e1d95fbf74f6466f09c2380a6285",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-007"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-008",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:f5c9f19b735df8afde1b7e6457ade4bf2f408b8f7fc130787b27ed420f6e6ff4",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-008"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-009",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:597c16b06c761ec70317310727dfb9dba30811372d0f5b4af6f66e4c77b3564d",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-009"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-010",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:6376899e43b73d899562a48338d9b511dbb3302628df2b35a4e50f71ec312ce3",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-010"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-011",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:88fc5865599810c8f08ca62429f225122a3d5e6095c23ff46b12075715ab99d0",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-011"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-012",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:ed86d16854d7ea0f748d1edbe4fce80a2b4e94653876c7415fd7ae7439bc6d21",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-012"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-013",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:d016012348338c11eb43a93f5c53b607669b3e9ac802efa15a5ef0257d7fe341",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-013"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-014",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:8016ea53cbfbdf6ace27f4e96de092f8634ea50b0c51d739236e1772b1fe6884",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-014"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-015",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:ac67c0e8c84a62bf7737859d849d0a8840615288b1fc9ab6c1e05e6dc15c4226",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-015"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-016",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:0a8a9836f515c3cd509d91d8f091184663c3f1b6d989ea05d23a474bd15a98a4",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-016"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-017",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:2e11fadaf287532a4bf9e69b5730f3e9e23d5d459bc4c30b19a671e2b38b3111",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-017"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-018",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:179b65c12fdcf8875bdeebf1ce252fc8ac1b9605feb96f1fed42ee5c42977dfb",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-018"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-019",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:22416f3d943ce161efc1d38db39c28434418a4e16bc5f4fb9170d217d3ee3a4d",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-019"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "depth-020",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:cbeb1fdd5c8f1b87f11ee8713c9f554983e00a3d3a968746814f930f71b857e6",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\depth-020"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-001",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:3078ca957feab7eb937abab7531dd25a4d4540946df9ede340ecc9f639f7fe4a",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-001"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-002",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:ba28e411b6faf0d25fbc88cadafb35fa682d347464b7c65c871864c19c158725",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-002"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-003",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:e0540c699f7c7e54f2e900ded78c392fa095b5789571941fd0e4a181ae884f71",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-003"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-004",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:406a9f967f0adbf366a3a0e9f385d2723ed286291759b0a0448971e69fbd9527",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-004"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-005",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:93c835da4c06fb242b0527ac6c4ae8d0521518b87ac32d18f135cf1e34e459a1",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-005"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-006",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:79bafb6b1d7b23620b5edacea40d1f274e2c1ce4400dc5078bf59be384c0d6b2",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-006"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-007",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:d6c258b28c01f1081ef9b673cd10733f43e2505c3c3a69fcddb41c2ee6ce8c88",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-007"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-008",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:1891733c93018f4abf103bbaab9f27243de602370c93ead074ae96c6f8708e49",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-008"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-009",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:78c3d30dd3556705ff7a93eafb66f38a8225e0e3f4a4de3036b94a4773c78c9d",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-009"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-010",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:66ae80436886f7edd31d7bddf914c2c0053421aa06cfc710c95045bc7ed85b21",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-010"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-011",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:2401bbcf7b1f33629eedb251b325b518693c6fcb7f4e2524adc9c609ea515acc",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-011"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-012",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:5b2c54dc14e3a059d9d4b34d3d65e3f860ce6687bcd04b94ccf10eea4d333518",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-012"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-013",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:f1f7a9ab1ef58bd44c557601d34ab1ffb9e59b5f6d7b347fc6a85e27d4569708",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-013"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-014",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:b2ebd97e39a3b02e41fe00776830883758fedc4db0ab2fd78445a86fd1edc8d6",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-014"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-015",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:96bec2b23dce925253d35bdd0563f4dc5d2b6a23db10d72a2a1582c552fcfe61",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-015"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-016",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:dc1df2d1fe552b2a643e2203045dd72bb7cc2c764a912d844dd35a23b705f2da",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-016"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-017",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:c8be039dcae89b45e64e9a229216c0dd2dfcc98702f5d8d259992c7819254dbf",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-017"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-018",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:8f6d1cb683c863de2fe5c3ce2ba1b48e1455cd0a11851343ce4f42968628e6c7",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-018"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-019",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:9248457c8221965130ef266819b50f675b60e3cbac0c400a49b2d315e0ecf459",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-019"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-020",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:bce3976c2403426bf1e344c7450fca60236803ce7ef9c56b5dc33ef27faea3d8",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-020"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-021",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:937ab754d6945e85a9066c2aa4e5cdafca30ca3c1e3fec1c90d8ad8b15f18a3e",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-021"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-022",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:910517df5c63a05c9a9d1100a8808e7a9f1f2add6fc38a9941149f7efbd3d7a2",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-022"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-023",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:c9a59ef644acde639efa234987b68505c69892ff9a3f1077d371063ebd4622f1",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-023"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-024",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:5f4de1013a48267f5ae65459642a54b844d12f1afcfe47ec5602a271b442ec60",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-024"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-025",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:45e043823effaf8d108dff49a1a011439cf2123538c4850dc71c3eae20e43508",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-025"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-026",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:ca696ef37e21fddaacd00322de9f2c2e62a1f2fe7e3264623e2b6b0b2b223fc6",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-026"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-027",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:908a90de5b34e0a67e93e9707e04ead0a74a54a76ce88b52fc5d87f6b02a34c8",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-027"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        },
+        {
+            "schema_version": 2,
+            "task": {
+                "name": "grip-028",
+                "version": "1.0.0",
+                "type": "local",
+                "digest": "sha256:bb03ea7f1b8721fe9d1cc92a04ff5a2fc393ce1d6209dcd709fc565154582a61",
+                "source": "s7_lr",
+                "path": "bench_out\\s7_lr\\grip-028"
+            },
+            "install_only": false,
+            "timeout_multiplier": 1.0,
+            "agent": {
+                "name": "harbor_agents.gemini_vlm:GeminiVLMAgent",
+                "model_name": "gemini-3-flash-preview",
+                "skip_model_parsing": false,
+                "skills": [],
+                "resume_trajectory": false,
+                "extra_allowed_hosts": [],
+                "kwargs": {},
+                "mcp_servers": []
+            },
+            "bridge_inputs": {},
+            "skills": [],
+            "environment": {
+                "type": "docker",
+                "force_build": false,
+                "delete": false,
+                "stream": false,
+                "cpu_enforcement_policy": "auto",
+                "memory_enforcement_policy": "auto",
+                "extra_docker_compose": [],
+                "kwargs": {},
+                "extra_allowed_hosts": []
+            },
+            "verifier": {
+                "disable": false,
+                "environment_mode": "separate"
+            }
+        }
+    ]
+}
