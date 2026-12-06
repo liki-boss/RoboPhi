@@ -122,7 +122,43 @@ sample-output archive).
 
 ## Model evaluation
 
-_Model results are being collected (Dec 6) and will be added here; the method is in `egoannot/bench/evaluate.py`._
+Run on Dec 6, 2026 through Harbor with our Gemini agent (`harbor_agents/gemini_vlm.py`): one call per task, the
+model sees only the instruction and the images. Every task type is balanced, so chance is 50%. Brackets are 95%
+Wilson intervals. The full tables, per-task answers and Harbor job logs are in the sample outputs
+(`model_results/summary.md`).
+
+**This is a first look, not a leaderboard.** Each model had about 25 calls a day on the free API tier, so every run
+stopped when its quota ran out, partway through the 48 tasks (the tasks run in name order, so almost all scored
+trials are depth tasks). `egoannot bench evaluate --collect` reads a stopped run as far as it got. Trials that hit
+the quota are listed as crashed and never counted as right.
+
+| Model | Images | Tasks run | Depth | Grip |
+|---|---|---|---|---|
+| gemini-robotics-er-2-preview | left lens | 22 / 48 | **95%** (19/20; 76–99) | 1/1 (1 crashed) |
+| gemini-3-flash-preview | left lens | 14 / 48 | **75%** (9/12; 47–91), 2 crashed | not reached |
+| gemini-3-flash-preview | both lenses | 10 / 48 | **100%** (10/10; 72–100) | not reached |
+| gemini-3.8-flash | left lens | 2 / 48 | not scored: the API answered "model overloaded" (503) or rate-limited, 5–9 min per call | |
+
+**What the models got wrong.** On a head-mounted camera the hand lower in the image is often the one further away
+(a hand resting on the lap is low in the frame but far from the eyes). We split the depth tasks by whether the
+lower hand is the closer one, using the 2D hand positions the pipeline already has:
+
+| Model | Images | Lower hand is closer | Lower hand is further (the trap) | Answered the lower hand |
+|---|---|---|---|---|
+| gemini-robotics-er-2-preview | left lens | 10/10 | 9/10 | 11 of 20 |
+| gemini-3-flash-preview | left lens | 7/7 | **2/5** | 10 of 12 |
+| gemini-3-flash-preview | both lenses | 6/6 | **4/4** | 6 of 10 |
+
+- **gemini-3-flash-preview with one image goes by height in the frame.** It answered "left" (the lap hand) on 10 of
+  12 depth tasks. All three of its misses are moments where the stereo camera measured the right hand 13–20 cm
+  closer (e.g. depth-011: left palm 54 cm, right palm 34 cm).
+- **Both lenses fixed it on these moments.** On the same 10 moments, one lens got 8 right and both lenses got 10;
+  no task was right only with one lens. That is a small sample (n = 10), so it is a direction worth testing at
+  scale, not a result.
+- **gemini-robotics-er-2-preview (an embodied-reasoning model) was not fooled by height:** its one depth miss
+  (depth-017: right palm 40 cm, left 52.5 cm) is the only one in 20, and its answers were split 11/9.
+- **Not measured yet:** grip (one scored trial) and the effect of the gap size on grip. The tasks are ready; they
+  need a paid tier or more days of quota.
 
 ## Reused components
 
