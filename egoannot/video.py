@@ -145,6 +145,64 @@ def frame_times(meta: ClipMeta, clip_dir: str | Path | None = None, pts: list[fl
     return arr
 
 
+def health_from_pts(pts: np.ndarray, header_fps: float, header_frames: int) -> dict:
+    """A recording's health from its frame timestamps: gaps (dropped frames or pauses), the frame rate it
+    really plays at, and whether the file is as long as its header says. Each check is ok / warn / bad."""
+    checks = []
+    if len(pts) < 2:
+        return {"ok": False, "checks": [{"name": "Readable", "status": "bad", "detail": "No frames could be decoded."}]}
+    dt = np.diff(pts)
+    step = float(np.median(dt))
+    gap_idx = np.where(dt > 1.5 * step)[0]
+    gaps = [{"at_s": round(float(pts[i]), 2), "length_s": round(float(dt[i] - step), 2), "frame": int(i + 1)} for i in gap_idx]
+    lost = float(sum(g["length_s"] for g in gaps))
+    dropped = int(sum(round(dt[i] / step) - 1 for i in gap_idx))
+    if not gaps:
+        checks.append({"name": "Frame timing", "status": "ok", "detail": "Steady: no dropped frames or pauses."})
+    else:
+        longest = max(gaps, key=lambda g: g["length_s"])
+        checks.append({"name": "Frame timing", "status": "bad" if lost > 2.0 else "warn",
+                       "detail": f"{len(gaps)} gap{'s' if len(gaps) > 1 else ''} ({lost:.1f} s, about {dropped} frames missing); "
+                                 f"longest {longest['length_s']:.1f} s at {longest['at_s']:.1f} s. Times are corrected from the "
+                                 f"frame timestamps, but nothing was recorded during a gap."})
+    real_fps = 1.0 / step if step > 0 else header_fps
+    if abs(real_fps - header_fps) / max(header_fps, 1e-6) > 0.02:
+        checks.append({"name": "Frame rate", "status": "warn",
+                       "detail": f"Plays at {real_fps:.2f} fps between frames; the header's average says {header_fps:.2f} fps."})
+    else:
+        checks.append({"name": "Frame rate", "status": "ok", "detail": f"{real_fps:.2f} fps."})
+    decoded_s, header_s = float(pts[-1] + step), header_frames / max(header_fps, 1e-6)
+    if header_frames and len(pts) < header_frames - header_fps:
+        checks.append({"name": "Length", "status": "warn",
+                       "detail": f"The file stops at {decoded_s:.0f} s though its header says {header_s:.0f} s (a partial "
+                                 f"download or a cut-off recording). Only the {decoded_s:.0f} s that decode are used."})
+    else:
+        checks.append({"name": "Length", "status": "ok", "detail": f"{decoded_s:.0f} s, as the header says."})
+    return {"ok": all(c["status"] == "ok" for c in checks), "checks": checks, "gaps": gaps[:50],
+            "fps": round(real_fps, 3), "decoded_s": round(decoded_s, 2), "header_s": round(header_s, 2), "frames": int(len(pts))}
+
+
+def recording_health(path: str | Path, max_seconds: float = 1800.0) -> dict:
+    """Read a recording's frame timestamps (no pixels kept) and report its health; see health_from_pts.
+    Reads at most `max_seconds` of video."""
+    cap = cv2.VideoCapture(str(path))
+    if not cap.isOpened():
+        return {"ok": False, "checks": [{"name": "Readable", "status": "bad", "detail": "The file cannot be opened as video."}]}
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    limit = int(max_seconds * fps * 1.5)
+    pts = []
+    try:
+        while len(pts) < limit and cap.grab():
+            pts.append(cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0)
+    finally:
+        cap.release()
+    res = health_from_pts(np.asarray(pts, float), fps, n if len(pts) < limit else 0)
+    res.update(width=w, height=h, read_s=round(max_seconds, 0) if len(pts) >= limit else None)
+    return res
+
+
 def video_time(frame_pts: np.ndarray | None, t_s: float, fps: float) -> float:
     """Pipeline time (frame index / fps) -> the video's own clock, interpolating between frames."""
     if frame_pts is None or not len(frame_pts):

@@ -109,10 +109,16 @@ class JobRunner:
         if j.kind == "slam":
             return ["Mapping the scene (SLAM)"]
         if j.kind == "render":
-            return ["Rendering the annotated video"]
+            return ["Finding faces to blur", "Rendering the annotated video"]
+        if j.kind == "faces":
+            return ["Finding faces to blur"]
+        if j.kind == "lerobot":
+            return ["Writing LeRobot episodes"]
+        if j.kind == "mcap":
+            return ["Finding faces to blur", "Writing the MCAP file"]
         a = j.args
         labelled = "--provider" not in a or a[a.index("--provider") + 1] != "none"
-        return ["Tracking hands", *(["Describing the scene", "Labelling steps", "Checking flagged steps"] if labelled else ["Cutting steps"]),
+        return ["Tracking hands", "Finding faces to blur", *(["Describing the scene", "Labelling steps", "Checking flagged steps"] if labelled else ["Cutting steps"]),
                 *(["Mapping the scene (SLAM)"] if "--slam" in a else [])]
 
     def view(self, j: Job, with_log: bool = False) -> dict:

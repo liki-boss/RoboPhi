@@ -22,6 +22,7 @@ from .progress import Progress, report
 from .refine import snap_segments
 from .schema import SIDES, ClipMeta, EpisodeAnnotation, HandTracks
 from .verify import evidence_text, verify_segment
+from .privacy import find_faces, register
 from .video import frame_times, iter_frames, probe, trim_to_decoded
 from .vlm import VLMClient, VLMRunner, make_client
 
@@ -130,6 +131,7 @@ def annotate_clip(video: str | Path, cfg: Config, out_dir: str | Path, *, clip_i
     tracks, stats, backend_name = perceive(meta, cfg, clip_dir, hand_backend, progress)
     t = tracks.t
     meta, short_note = trim_to_decoded(meta, t)  # after perceive, whose cache is keyed on the probed meta
+    register(meta, find_faces(meta, clip_dir, progress=progress, tracks=tracks))  # before any frame is sent to a model
 
     any_hand = tracks.visible("left") | tracks.visible("right")
     unusable = unusable_spans(stats, cfg.qc, any_hand)

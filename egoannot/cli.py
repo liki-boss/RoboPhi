@@ -96,14 +96,45 @@ def export(out: Path = typer.Argument(Path("out")), dest: Optional[Path] = None,
     typer.echo(json.dumps(export_dataset(out, dest, csv), indent=2))
 
 
+@app.command()
+def lerobot(out: Path = typer.Argument(Path("output"), help="Pipeline output folder"),
+            dest: Optional[Path] = None,
+            include: str = typer.Option("ready", help="ready = only episodes ready to use; all = every episode"),
+            progress: Optional[Path] = typer.Option(None, help="Write live progress to this JSON file")):
+    """Export the clips' episodes as a LeRobot (v2.1) dataset, faces blurred, using the reviewed steps."""
+    from .progress import ProgressFile
+    from .robotdata import export_lerobot
+    res = export_lerobot(out, dest, include=include, progress=ProgressFile(progress) if progress else None)
+    typer.echo(json.dumps(res, indent=2))
+
+
+@app.command()
+def mcap(out: Path = typer.Argument(Path("output"), help="Pipeline output folder"),
+         clip: Optional[str] = typer.Option(None, help="Clip id; default is every clip"),
+         dest: Optional[Path] = None,
+         progress: Optional[Path] = typer.Option(None, help="Write live progress to this JSON file")):
+    """Write one MCAP file per clip (hands, head pose, steps, events, episodes, face-blurred frames)."""
+    from .progress import ProgressFile
+    from .robotdata import export_mcap
+    clips = [clip] if clip else [p.parent.name for p in sorted(out.glob("*/annotation.json"))]
+    for c in clips:
+        typer.echo(f"{c}: {export_mcap(out, c, dest, progress=ProgressFile(progress) if progress else None)}")
+
+
 @app.command("eval")
 def eval_(
     pred: Path = typer.Argument(..., help="Pipeline output folder"),
-    gold: Path = typer.Argument(..., help="JSON: {clip_id: [{start_s, end_s, label}]}"),
+    gold: Optional[Path] = typer.Argument(None, help="JSON: {clip_id: [{start_s, end_s, label}]}; "
+                                                     "default: each clip's gold.json made in the studio"),
     tiou: float = 0.75,
     include_review: bool = typer.Option(True, help="Score segments flagged for review too"),
 ):
-    """Score predicted segments against gold labels (WGO-Bench protocol)."""
+    """Score the machine against gold labels: steps (WGO-Bench protocol, plus edges within 0.3 s and how
+    often its words were kept) and, from the studio's gold, hands found and fingertip error."""
+    if gold is None:
+        from .gold import evaluate_gold
+        typer.echo(json.dumps(evaluate_gold(pred, include_review), indent=2))
+        return
     gold_data = json.loads(gold.read_text(encoding="utf-8"))
     pred_data = {a.meta.clip_id: [s.model_dump() for s in a.segments if include_review or not s.needs_review]
                  for a in load_annotations(pred)}
@@ -145,6 +176,31 @@ def slam(
 
 
 @app.command()
+def faces(
+    out: Path = typer.Argument(..., help="Pipeline output folder"),
+    clip: Optional[str] = typer.Option(None, help="Clip id; default is every clip in the folder"),
+    video: Optional[Path] = typer.Option(None, help="Where the source video is now, if it has moved (one clip only)"),
+    progress: Optional[Path] = typer.Option(None, help="Write live progress to this JSON file"),
+):
+    """Find the faces to blur in each clip (faces.npz). `egoannot run` does this itself; use it for clips
+    annotated before face blurring existed."""
+    from .privacy import find_faces
+    from .progress import ProgressFile
+    from .schema import EpisodeAnnotation
+
+    clips = [clip] if clip else [p.parent.name for p in sorted(out.glob("*/annotation.json"))]
+    for c in clips:
+        ann = EpisodeAnnotation.model_validate_json((out / c / "annotation.json").read_text(encoding="utf-8"))
+        meta = ann.meta.model_copy(update={"path": str(video)}) if video else ann.meta
+        if not Path(meta.path).exists():
+            typer.echo(f"{c}: video not found at {meta.path}; pass --video", err=True)
+            continue
+        tr = find_faces(meta, out / c, progress=ProgressFile(progress) if progress else None)
+        seen = len(set(tr.det_frame.tolist()))
+        typer.echo(f"{c}: faces in {seen} of {len(tr.t)} sampled frames ({tr.kind}) -> {out / c / 'faces.npz'}")
+
+
+@app.command()
 def render(
     out: Path = typer.Argument(..., help="Pipeline output folder"),
     clip: Optional[str] = typer.Option(None, help="Clip id; default is every clip in the folder"),
@@ -176,6 +232,12 @@ def studio(
     from .studio.server import serve
     typer.echo(f"Annotation Studio: http://127.0.0.1:{port}  (Ctrl+C to stop)")
     serve(root, port=port)
+
+
+# the stereo pipeline (Trinet Stereo takes) is its own command group: egoannot stereo run|check-calib|export|takes
+from .stereo.cli import app as _stereo_app  # noqa: E402
+
+app.add_typer(_stereo_app, name="stereo")
 
 
 if __name__ == "__main__":

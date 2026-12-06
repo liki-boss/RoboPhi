@@ -34,7 +34,7 @@ GRASP_VERBS = {"grasp", "pinch", "lift", "pick", "take", "grab"}
 RELEASE_VERBS = {"release", "place", "insert", "put", "drop", "pour"}
 
 CandidateKind = Literal["grasp", "release", "hand_enter", "hand_exit", "motion_start", "motion_stop"]
-BoundarySource = Literal["kinematic", "chunk_edge", "vlm_free", "fallback"]
+BoundarySource = Literal["kinematic", "chunk_edge", "vlm_free", "fallback", "human"]  # human = moved by a reviewer
 # "frame" = re-measured at the video's own frame rate; "kept" = measured at the analysis rate only
 # (the event did not reappear when re-measured); "" = not a measured hand event
 BoundarySnap = Literal["", "frame", "kept"]

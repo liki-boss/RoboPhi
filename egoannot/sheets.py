@@ -13,6 +13,7 @@ import numpy as np
 
 from .config import SheetConfig
 from .schema import SIDES, BoundaryCandidate, ClipMeta, HandTracks
+from .privacy import blur_outgoing
 from .video import frames_at
 
 HAND_COLOR = {"left": (255, 160, 0), "right": (0, 90, 255)}  # BGR: left = blue, right = orange-red
@@ -55,7 +56,8 @@ def render_tile(frame: np.ndarray, t_s: float, tracks: HandTracks | None, tag: s
 def build_sheets(meta: ClipMeta, times: list[float], tracks: HandTracks | None,
                  candidates: list[BoundaryCandidate], cfg: SheetConfig) -> list[bytes]:
     """Render JPEG contact sheets covering `times` (cols x rows tiles per sheet)."""
-    frames = frames_at(meta, times, cfg.tile_px)
+    # faces are blurred before anything is drawn: these pixels leave the machine
+    frames = {t: blur_outgoing(meta, t, f) for t, f in frames_at(meta, times, cfg.tile_px).items()}
     times = [t for t in times if t in frames]
     if not times:
         return []

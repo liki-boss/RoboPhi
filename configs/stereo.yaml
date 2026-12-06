@@ -1,0 +1,22 @@
+# Stereo pipeline (egoannot stereo ..., studio "Stereo" tab). Separate from configs/samples.yaml.
+# Anything not listed keeps its default (egoannot/stereo/config.py). Run from the RoboPhi folder.
+inbox:
+  - samples_stereo          # the watcher looks here and one folder down for Trinet takes
+out_dir: output_stereo
+params:
+  target_fps: 5
+  chunk_s: 30
+  max_seconds: 180          # first 3 minutes unless a run asks for more (0 = whole take)
+  depth_engine: sgbm
+  vlm_provider: gemini      # needs GEMINI_API_KEY in .env
+hands:
+  backend: mediapipe
+  model_path: models/hand_landmarker.task
+vlm:
+  bulk_model: gemini-3.5-flash
+  strong_model: gemini-3.5-flash
+  cache_dir: output_stereo/.cache/vlm
+  min_interval_s: 13        # free-tier key: under 5 requests a minute. Remove on the paid tier
+  max_requests: 20          # free tier: second opinions stop after 20 live requests per take
+segment:
+  min_segment_s: 0.4

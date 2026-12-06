@@ -17,7 +17,8 @@ const ICON = {
   play: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
   pause: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5.5" width="3.4" height="13" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1" fill="currentColor" stroke="none"/></svg>',
   back: svg('<path d="M14.5 6.5L9 12l5.5 5.5"/>'), fwd: svg('<path d="M9.5 6.5L15 12l-5.5 5.5"/>'), chevL: svg('<path d="M15 5l-7 7 7 7"/>'), chevR: svg('<path d="M9 5l7 7-7 7"/>'),
-  plus: svg('<path d="M12 5v14M5 12h14"/>'), x: svg('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'), check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'), undo: svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/>'), redo: svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/>'),
+  edit: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>'), history: svg('<path d="M3 12a9 9 0 103-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'), shield: svg('<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>'), x: svg('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'), check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   down: svg('<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>'), up: svg('<path d="M12 19V8M7.5 12.5L12 8l4.5 4.5M5 4.5h14"/>'),
   film: svg('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M8 5v14M16 5v14M3.5 9.5H8M3.5 14.5H8M16 9.5h4.5M16 14.5h4.5"/>'),
   search: svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'), clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
@@ -101,6 +102,48 @@ function toast(msg, kind = "") {
   const leave = () => { if (document.hidden) return setTimeout(leave, 1000); t.classList.add("leave"); setTimeout(() => t.remove(), 220); };
   setTimeout(leave, kind === "err" ? 7000 : 3800);
 }
+// Tooltips (pointer only): the first waits half a second and fades in; while one was just showing, the
+// next appears at once with no animation, so moving along a row of icons reads instantly. A press,
+// a key, a scroll or leaving the element hides it. The title moves to data-hint so the browser's own
+// tooltip never doubles it, and stays available to screen readers as the name or description.
+const HINT = { el: null, timer: 0, warmUntil: 0, target: null };
+function hideHint() {
+  clearTimeout(HINT.timer);
+  if (HINT.el) { HINT.warmUntil = performance.now() + 600; HINT.el.remove(); HINT.el = null; }
+  HINT.target = null;
+}
+function showHint(target, instant) {
+  const text = target.dataset.hint; if (!text || !target.isConnected) return;
+  const h = document.createElement("div");
+  h.className = `hint${instant ? "" : " enter"}`; h.textContent = text; h.setAttribute("role", "tooltip");
+  document.body.append(h);
+  const r = target.getBoundingClientRect(), w = h.offsetWidth, ht = h.offsetHeight;
+  const below = r.bottom + 8 + ht < innerHeight;
+  h.style.left = `${clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8)}px`;
+  h.style.top = `${below ? r.bottom + 8 : r.top - 8 - ht}px`;
+  h.style.transformOrigin = below ? "top center" : "bottom center";
+  HINT.el = h;
+  const watch = setInterval(() => { if (HINT.el !== h) clearInterval(watch); else if (!target.isConnected) hideHint(); }, 250); // re-rendered under the pointer
+  if (!instant) requestAnimationFrame(() => requestAnimationFrame(() => h.classList.remove("enter")));
+}
+if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+  document.addEventListener("pointerover", (e) => {
+    const t = e.target.closest?.("[title], [data-hint]");
+    if (!t || t === HINT.target) return;
+    if (t.hasAttribute("title")) {
+      t.dataset.hint = t.getAttribute("title");
+      if (!t.hasAttribute("aria-label") && !t.textContent.trim()) t.setAttribute("aria-label", t.dataset.hint);
+      else if (t.getAttribute("aria-label") !== t.dataset.hint) t.setAttribute("aria-description", t.dataset.hint);
+      t.removeAttribute("title");
+    }
+    hideHint(); HINT.target = t;
+    if (performance.now() < HINT.warmUntil) showHint(t, true);
+    else HINT.timer = setTimeout(() => showHint(t, false), 500);
+  });
+  document.addEventListener("pointerout", (e) => { if (HINT.target && !HINT.target.contains(e.relatedTarget)) hideHint(); });
+  for (const ev of ["pointerdown", "keydown", "wheel"]) document.addEventListener(ev, () => { hideHint(); HINT.warmUntil = 0; }, { capture: true, passive: true });
+  addEventListener("scroll", hideHint, { capture: true, passive: true });
+}
 function setupCanvas(cv, cssH) {
   const dpr = window.devicePixelRatio || 1;
   const w = cv.clientWidth || cv.parentElement.clientWidth;
@@ -163,7 +206,7 @@ function renderSidebar() {
   const sig = JSON.stringify([nav, curClip, active, clips.map((c) => [c.id, c.updated, c.steps])]);
   if (renderSidebar.sig === sig) return;
   renderSidebar.sig = sig;
-  $("#nav").innerHTML = [["", "Overview", ICON.overview], ["clips", "Clips", ICON.clips], ["jobs", "Jobs", ICON.jobs], ["dataset", "Dataset", ICON.dataset]].map(([k, l, ic]) =>
+  $("#nav").innerHTML = [["", "Overview", ICON.overview], ["clips", "Clips", ICON.clips], ["jobs", "Jobs", ICON.jobs], ["dataset", "Dataset", ICON.dataset], ["stereo", "Stereo", window.Stereo?.icon || ""]].map(([k, l, ic]) =>
     `<a class="nav-item" href="#/${k}" ${nav === k ? 'aria-current="page"' : ""} title="${l}">${ic}<span>${l}</span>${k === "clips" ? `<b class="count">${S.clips.length}</b>` : k === "jobs" && active ? `<b class="count">${active}</b>` : ""}</a>`).join("");
   $("#clipCount").textContent = S.clips.length || "";
   $("#sideClips").innerHTML = clips.map((c) => `<a class="side-clip" href="#/clip/${encodeURIComponent(c.id)}" ${c.id === curClip ? 'aria-current="page"' : ""}>
@@ -233,6 +276,10 @@ function route() {
     renderSidebar();
     return openSheet();
   }
+  const leaving = S.rendered?.startsWith("clip/") && hash.split("/").slice(0, 2).join("/") !== S.rendered.split("/").slice(0, 2).join("/");
+  if (leaving && S.clip?.dirty && !confirm("You have unsaved review changes on this clip. Leave without saving?")) {
+    history.replaceState(null, "", `#/${S.rendered}`); S.route = S.rendered; return;
+  }
   closeSheet();
   if (hash === S.rendered) { renderSidebar(); return; } // back from the sheet: the page underneath is already there
   render(hash);
@@ -248,6 +295,7 @@ function render(hash, soft = false) {
   if (page === "dataset") return viewDataset();
   if (page === "job" && a) return viewJob(a);
   if (page === "clip" && a) return openClip(a, b || "overview");
+  if (page === "stereo" && window.Stereo) return Stereo.render(a, b, soft); // the stereo pipeline's own pages (stereo.js)
   return viewOverview(soft);
 }
 
@@ -403,7 +451,9 @@ async function updateJobView() {
 // ------------------------------------------------------------------ dataset
 const FILE_ABOUT = { "actions.csv": "One row per step", "actions.parquet": "One row per step", "frames.csv": "One row per frame: step, per-hand action, measurements, camera pose",
   "frames.parquet": "One row per frame: step, per-hand action, measurements, camera pose", "hands.parquet": "Hand keypoints on every frame", "scene.parquet": "One row per clip",
-  "unusable.csv": "Unusable footage spans", "unusable.parquet": "Unusable footage spans", "review_queue.jsonl": "Steps a person should check, with the reasons", "summary.json": "Totals, review rate and cost" };
+  "unusable.csv": "Unusable footage spans", "unusable.parquet": "Unusable footage spans", "review_queue.jsonl": "Steps a person should check, with the reasons", "summary.json": "Totals, review rate and cost",
+  "episodes.parquet": "One row per episode: task, span, ready or needs a look, and why", "episodes.csv": "One row per episode: task, span, ready or needs a look, and why",
+  "atomic_actions.parquet": "Per-hand atomic actions inside each step: verb, object, grasp to release", "atomic_actions.csv": "Per-hand atomic actions inside each step: verb, object, grasp to release" };
 async function viewDataset() {
   setToolbar({ title: "Dataset", sub: "output/annotations · tables across every annotated clip", actions: '<button class="btn btn-primary" id="rebuild">Rebuild tables</button>' });
   $("#view").innerHTML = `<div class="page" id="ds"><div class="skeleton" style="height:96px"></div></div>`;
@@ -411,24 +461,45 @@ async function viewDataset() {
     const s = d.summary;
     const ext = (n) => n.split(".").pop();
     const col = { csv: COL.ok, parquet: TYPES.slam.c, json: TYPES.actions.c, jsonl: TYPES.actions.c };
-    $("#ds").innerHTML = `${s ? `<div class="sec-h"><h2>Totals</h2><span class="sub">across ${s.clips} clip${s.clips === 1 ? "" : "s"}</span></div><div class="widgets">
+    $("#ds").innerHTML = `${accuracySection(d.accuracy)}${s ? `<div class="sec-h"><h2>Totals</h2><span class="sub">across ${s.clips} clip${s.clips === 1 ? "" : "s"}</span></div><div class="widgets">
         <div class="widget"><span class="k">Video</span><span class="v">${(s.video_hours * 60).toFixed(1)}<small> min</small></span></div>
         <div class="widget"><span class="k">Steps</span><span class="v">${s.segments}</span></div>
         <div class="widget"><span class="k">Auto-accepted</span><span class="v" style="color:${COL.ok}">${pct(s.auto_accept_rate)}</span></div>
         <div class="widget"><span class="k">For review</span><span class="v" style="color:${COL.warn}">${s.needs_review}</span></div>
+        ${s.episodes != null ? `<div class="widget"><span class="k">Episodes ready</span><span class="v">${s.episodes_ready}<small> of ${s.episodes}</small></span><span class="n">${s.human_review ? `${s.human_review.accepted} accepted, ${s.human_review.rejected} rejected by people` : ""}</span></div>` : ""}
         <div class="widget"><span class="k">Model cost</span><span class="v">${usd(s.usd)}</span><span class="n">${s.usd_per_video_hour != null ? usd(s.usd_per_video_hour) + " per video hour" : ""}</span></div></div>`
       : `<div class="list">${emptyState("No tables yet", "Rebuild them from the annotated clips.")}</div>`}
       <div class="sec-h"><h2>Files</h2><span class="sub">${d.files.length}</span></div>
       <div class="list">${d.files.map((f) => `<div class="row" style="--inset:70px"><span class="ext" style="--c:${col[ext(f.name)] || COL.l3}">${esc(ext(f.name))}</span>
         <span style="min-width:0"><div class="t mono" style="font-size:12.5px">${esc(f.name)}</div><div class="s">${esc(FILE_ABOUT[f.name] || "")}</div></span>
         <span class="end"><span class="tnum">${f.size_kb >= 1000 ? (f.size_kb / 1000).toFixed(1) + " MB" : f.size_kb + " KB"}</span><a class="btn btn-sm" href="/api/dataset/files/${encodeURIComponent(f.name)}" download>${ICON.down}Download</a></span></div>`).join("")
-        || '<div class="row"><span></span><span class="s">Rebuild the tables to create them.</span></div>'}</div>`;
+        || '<div class="row"><span></span><span class="s">Rebuild the tables to create them.</span></div>'}</div>
+      <div class="sec-h"><h2>Robot-learning exports</h2><span class="sub">reviewed steps only · faces blurred</span></div>
+      <div class="list">
+        <div class="row" style="--inset:70px"><span class="ext" style="--c:${TYPES.hands.c}">LR</span><span style="min-width:0"><div class="t">LeRobot dataset</div>
+          <div class="s">One LeRobot (v2.1) episode per ready episode: video, both hands, head pose, task and step for every frame</div></span>
+          <span class="end"><button class="btn btn-sm" data-export="lerobot">Ready episodes</button><button class="btn btn-sm btn-plain" data-export="lerobot-all">All</button></span></div>
+        <div class="row" style="--inset:70px"><span class="ext" style="--c:${TYPES.slam.c}">MCAP</span><span style="min-width:0"><div class="t">MCAP files</div>
+          <div class="s">One per clip for Foxglove and ROS 2: hands, head pose, steps, events, episodes and frames, on the video's own clock</div></span>
+          <span class="end"><button class="btn btn-sm" data-export="mcap">Every clip</button></span></div>
+        ${(d.robot || []).map((f) => `<div class="row" style="--inset:70px"><span class="ext" style="--c:${COL.l3}">${esc(f.name.split(".").pop())}</span>
+          <span style="min-width:0"><div class="t mono" style="font-size:12.5px">${esc(f.name)}</div></span>
+          <span class="end"><span class="tnum">${f.size_kb >= 1000 ? (f.size_kb / 1000).toFixed(1) + " MB" : f.size_kb + " KB"}</span><a class="btn btn-sm" href="/api/dataset/files/${f.name.split("/").map(encodeURIComponent).join("/")}" download>${ICON.down}Download</a></span></div>`).join("")}
+      </div>`;
+    $("#ds").querySelectorAll("[data-export]").forEach((b) => (b.onclick = async () => {
+      const kind = b.dataset.export.startsWith("lerobot") ? "lerobot" : "mcap";
+      try {
+        const j = await api("/api/jobs", { method: "POST", body: JSON.stringify({ kind, include_all: b.dataset.export === "lerobot-all" }) });
+        S.seenJobs[j.id] = j.status; S.jobs.unshift(j); renderActivity(); location.hash = `#/job/${j.id}`;
+      } catch (e) { toast(e.message, "err"); }
+    }));
   };
-  try { draw(await api("/api/dataset")); } catch (e) { toast(e.message, "err"); }
+  const load = async () => { const [ds, acc] = await Promise.all([api("/api/dataset"), api("/api/accuracy").catch(() => null)]); return { ...ds, accuracy: acc }; };
+  try { draw(await load()); } catch (e) { toast(e.message, "err"); }
   $("#rebuild").onclick = async (e) => {
     const b = e.currentTarget;
     b.disabled = true; b.innerHTML = '<span class="spin"></span>Rebuilding…';
-    try { await api("/api/dataset/export", { method: "POST" }); draw(await api("/api/dataset")); toast("Tables rebuilt", "ok"); } catch (err) { toast(err.message, "err"); }
+    try { await api("/api/dataset/export", { method: "POST" }); draw(await load()); toast("Tables rebuilt", "ok"); } catch (err) { toast(err.message, "err"); }
     b.disabled = false; b.textContent = "Rebuild tables";
   };
 }
@@ -465,6 +536,7 @@ function openSheet() {
           ${segHtml("optLen", [[30, "30 s"], [60, "1 min"], [180, "3 min"], [0, "All"]], st.seconds)}
           <div class="lbl-h"><span>Task</span><span>optional</span></div>
           <input class="field" id="optTask" maxlength="200" placeholder="e.g. sew sleeves onto shirts">
+          <div id="srcHealth"></div>
           <div class="lbl-h"><span>This run produces</span></div>
           <div class="produces" id="produces"></div>
           <p class="l3" style="font-size:11.5px">Rough guide for this laptop: hand tracking takes 3–4× the footage length.</p>
@@ -496,6 +568,7 @@ function openSheet() {
       : `<div style="grid-column:1/-1" class="l3">No videos yet. Add one above, or put videos in the samples or uploads folder.</div>`;
     list.querySelectorAll("input[name=src]").forEach((r) => r.addEventListener("change", () => {
       st.source = r.value;
+      showHealth(S.sources.find((x) => x.source === r.value));
       list.querySelectorAll(".source").forEach((x) => x.classList.toggle("selected", x.contains(r)));
       sync();
     }));
@@ -540,6 +613,12 @@ function openSheet() {
     } catch (e) { toast(e.message, "err"); $("#start").disabled = false; }
   };
 }
+async function showHealth(src) {
+  const el = $("#srcHealth"); if (!el || !src) return;
+  el.innerHTML = `<div class="box"><div class="box-h"><span>Recording check</span><span class="spin"></span></div><p class="l3" style="padding:6px 12px 10px;font-size:12px">Reading frame timestamps…</p></div>`;
+  try { const h = await api(`/api/sources/${encodeURIComponent(src.id)}/health`); if ($("#srcHealth") === el) el.innerHTML = healthBox(h); }
+  catch (e) { el.innerHTML = ""; toast(e.message, "err"); }
+}
 function closeSheet() {
   const sheet = $("#sheet"), scrim = $("#scrim");
   if (!sheet || sheet.classList.contains("closing")) return;
@@ -561,26 +640,29 @@ async function openClip(id, tab, soft = false) {
   }
   let d;
   try { d = await api(`/api/clips/${encodeURIComponent(id)}`); } catch (e) { $("#view").innerHTML = `<div class="page">${emptyState("Clip not found", esc(e.message), '<a class="btn" href="#/clips">All clips</a>')}</div>`; return; }
-  const [tracks, signals, slam] = await Promise.all([
+  const [tracks, signals, slam, faces] = await Promise.all([
     api(`/api/clips/${encodeURIComponent(id)}/tracks`).catch(() => null),
     api(`/api/clips/${encodeURIComponent(id)}/signals`).catch(() => null),
     d.has_slam ? api(`/api/clips/${encodeURIComponent(id)}/slam`).catch(() => null) : null,
+    d.has_faces ? api(`/api/clips/${encodeURIComponent(id)}/faces`).catch(() => null) : null,
   ]);
   if (!S.rendered?.startsWith(`clip/${id}`)) return; // the user moved on while this loaded
   if (!soft) stopPlayer();
-  Object.assign(d, { tracks, signals, slam });
+  Object.assign(d, { tracks, signals, slam, faces: prepFaces(faces) });
+  initReview(d);
   S.clip = d;
   renderClip(d);
 }
 
 function renderClip(d) {
-  const segs = d.segments, busy = !!d.job, files = d.files;
+  const segs = d.eff, busy = !!d.job, files = d.files;
   setToolbar({ title: d.id, back: ["#/clips", "Clips"], sub: `${d.scene.task ? d.scene.task + " · " : ""}${fmtDur(d.meta.duration_s)} · ${d.meta.width}×${d.meta.height} · ${d.meta.fps.toFixed(0)} fps${busy ? ` · ${d.job.title}: ${d.job.status}` : ""}`,
-    actions: `<button class="btn" id="actSlam" ${busy ? "disabled" : ""}>${ICON.slam}${d.has_slam ? "Re-map" : "Map scene"}</button>
+    actions: `<div class="rbar" id="rbar"></div><button class="btn" id="actSlam" ${busy ? "disabled" : ""}>${ICON.slam}${d.has_slam ? "Re-map" : "Map scene"}</button>
       <button class="btn" id="actRender" ${busy || !d.video ? "disabled" : ""}>${ICON.film}${files["annotated.mp4"] ? "Re-render" : "Render video"}</button>
       <div class="menu-wrap"><button class="btn btn-primary" id="actDl" aria-haspopup="menu" aria-expanded="false">${ICON.down}Export</button>
         <div class="menu" id="dlMenu" role="menu" data-state="closed">${Object.entries({ "annotation.json": "All annotations · JSON", "trajectory.txt": "Camera path · TUM", "map.ply": "Point map · PLY", "annotated.mp4": "Annotated video · MP4" })
-          .map(([f, l]) => files[f] ? `<a role="menuitem" href="/api/clips/${encodeURIComponent(d.id)}/files/${f}" download>${esc(l)}</a>` : `<span aria-disabled="true">${esc(l)}<em>not made yet</em></span>`).join("")}</div></div>` });
+          .map(([f, l]) => files[f] ? `<a role="menuitem" href="/api/clips/${encodeURIComponent(d.id)}/files/${f}" download>${esc(l)}</a>` : `<span aria-disabled="true">${esc(l)}<em>not made yet</em></span>`).join("")}
+          <a role="menuitem" href="#" id="actMcap">MCAP file · this clip<em>makes it</em></a></div></div>` });
   const planned = (S.status?.layers || []).filter((l) => l.status === "planned").map((l) => l.id);
   const tabs = ["overview", "actions", "hands", "scene", "slam", "quality", "review"];
   $("#view").innerHTML = `<div class="editor">
@@ -592,6 +674,8 @@ function renderClip(d) {
         <button class="btn btn-plain btn-icon btn-sm" id="ff" aria-label="Forward one frame" title="Forward one frame ( . )">${ICON.fwd}</button>
         <span class="tc" id="time"></span>
         ${segHtml("rate", [[0.5, "½×"], [1, "1×"], [2, "2×"], [4, "4×"]], 1, "sm")}
+        ${d.video ? (d.faces ? `<span class="tag mute" title="Faces found by ${esc(d.faces.kind)} are blurred as the video plays, in every render and export, and before frames go to Gemini">${ICON.shield}Faces blurred</span>`
+          : `<button class="btn btn-sm" id="findFaces" ${busy ? "disabled" : ""} title="This clip was annotated before face blurring existed">${ICON.shield}Find faces to blur</button>`) : ""}
         <div class="layers" role="group" aria-label="Layers drawn on the video">
           ${[["hands", "Hands", TYPES.hands.c], ["events", "Events", COL.l1], ["caption", "Step", TYPES.actions.c], ["minimap", "3D inset", TYPES.slam.c]].map(([k, l, c]) => `<button class="layer-t" style="--c:${c}" data-layer="${k}" aria-pressed="${P.layers[k]}" ${k === "minimap" && !d.slam ? "disabled title='Map the scene first'" : ""}><span class="dot"></span>${l}</button>`).join("")}
         </div>
@@ -606,6 +690,8 @@ function renderClip(d) {
     </aside></div>`;
   $("#actSlam").onclick = () => startClipJob("slam", d.id);
   $("#actRender").onclick = () => startClipJob("render", d.id);
+  $("#actMcap").onclick = (e) => { e.preventDefault(); startClipJob("mcap", d.id); };
+  renderReviewBar(d);
   const dl = $("#actDl"), menu = $("#dlMenu");
   const setMenu = (open) => { menu.dataset.state = open ? "open" : "closed"; dl.setAttribute("aria-expanded", open); };
   dl.onclick = (e) => { e.stopPropagation(); setMenu(menu.dataset.state !== "open"); };
@@ -614,6 +700,7 @@ function renderClip(d) {
   $("#itabs").querySelectorAll(".itab").forEach((b) => (b.onclick = () => selectTab(d, b.dataset.tab)));
   $("#view").querySelectorAll(".layer-t").forEach((b) => (b.onclick = () => { const k = b.dataset.layer; P.layers[k] = !P.layers[k]; b.setAttribute("aria-pressed", P.layers[k]); drawOverlay(d); }));
   segWire($("#rate"), (v) => { if (P.video) P.video.playbackRate = +v; });
+  $("#findFaces")?.addEventListener("click", () => startClipJob("faces", d.id));
   buildTimelineHeads(d);
   setupPlayer(d);
   selectTab(d, S.tab, true);
@@ -630,7 +717,7 @@ function selectTab(d, tab, instant = false) {
   placeInspThumb(instant);
   document.querySelectorAll(".tl-head").forEach((h) => h.classList.toggle("sel", h.dataset.type === tab));
   const T = TYPES[tab], planned = !["overview", "review", ...BUILT].includes(tab);
-  const have = { actions: d.segments.length > 0, hands: !!d.tracks, scene: !!d.scene.task, slam: !!d.slam, quality: true }[tab];
+  const have = { actions: d.eff.length > 0, hands: !!d.tracks, scene: !!d.scene.task, slam: !!d.slam, quality: true }[tab];
   $("#inspHead").innerHTML = `<span class="glyph ${planned ? "hollow" : ""}" style="--c:${T.c}">${ICON[tab]}</span><h2>${esc(T.name)}</h2>${planned ? '<span class="tag mute">Planned</span>' : BUILT.includes(tab) ? (have ? '<span class="tag ok">Ready</span>' : '<span class="tag warn">Not computed</span>') : ""}`;
   $("#inspAbout").textContent = T.about || (S.status?.layers || []).find((l) => l.id === tab)?.about || "";
   const body = $("#tabBody");
@@ -727,7 +814,20 @@ function setupPlayer(d) {
   }
   // Keyboard actions are frequent, so they never animate.
   document.onkeydown = (e) => {
-    if (!vid || $("#sheet") || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+    if ($("#sheet") || $("#hcSheet") || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+    const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
+    if (mod && key === "z") { e.preventDefault(); return e.shiftKey ? redoReview(d) : undoReview(d); }
+    if (mod && key === "y") { e.preventDefault(); return redoReview(d); }
+    if (mod && key === "s") { e.preventDefault(); return saveReview(d); }
+    if (!mod && !e.altKey) {
+      const k = P.sel >= 0 ? P.sel : segAt(d, P.t);
+      if (key === "a" && k >= 0) { e.preventDefault(); return setDecision(d, k, "accepted"); }
+      if (key === "r" && k >= 0) { e.preventDefault(); return setDecision(d, k, "rejected"); }
+      if (key === "e" && k >= 0) { e.preventDefault(); return startEditing(d, k); }
+      if (key === "j" || key === "k") { e.preventDefault(); return jumpStep(d, key === "j" ? 1 : -1); }
+      if (key === "n") { e.preventDefault(); return addStep(d); }
+    }
+    if (!vid) return;
     if (e.key === " " && document.activeElement?.tagName !== "BUTTON") { e.preventDefault(); vid.paused ? vid.play() : vid.pause(); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -5 : -1); }
     else if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? 5 : 1); }
@@ -737,9 +837,23 @@ function setupPlayer(d) {
   // Scrubbing: the playhead follows the pointer 1:1 from the moment it goes down, even outside the canvas.
   const tl = $("#tl");
   const scrubTo = (e) => { const r = tl.getBoundingClientRect(); P.t = clamp((e.clientX - r.left) / r.width, 0, 1) * d.meta.duration_s; if (P.video) P.video.currentTime = mediaTime(P.t); onTime(d); };
-  tl.onpointerdown = (e) => { try { tl.setPointerCapture(e.pointerId); } catch (_) {} $(".tip")?.remove(); P.scrub = { wasPlaying: !!P.video && !P.video.paused }; P.video?.pause(); scrubTo(e); };
-  tl.onpointermove = (e) => (P.scrub ? scrubTo(e) : tlHover(e, d));
-  tl.onpointerup = tl.onpointercancel = () => { if (!P.scrub) return; const again = P.scrub.wasPlaying; P.scrub = null; if (again) P.video.play(); };
+  tl.onpointerdown = (e) => {
+    try { tl.setPointerCapture(e.pointerId); } catch (_) {}
+    $(".tip")?.remove();
+    const edge = edgeAt(d, e);
+    if (edge) { P.drag = edge; beginEdit(d); P.video?.pause(); return; } // move a step's edge, not the playhead
+    P.scrub = { wasPlaying: !!P.video && !P.video.paused }; P.video?.pause(); scrubTo(e);
+  };
+  tl.onpointermove = (e) => {
+    if (P.drag) return dragEdge(d, e);
+    if (P.scrub) return scrubTo(e);
+    tl.style.cursor = edgeAt(d, e) ? "col-resize" : "ew-resize";
+    tlHover(e, d);
+  };
+  tl.onpointerup = tl.onpointercancel = () => {
+    if (P.drag) { P.drag = null; endEdit(d); return; }
+    if (!P.scrub) return; const again = P.scrub.wasPlaying; P.scrub = null; if (again) P.video.play();
+  };
   tl.onpointerleave = () => $(".tip")?.remove();
   window.onresize = () => { drawTimeline(d); drawOverlay(d); if (S.tab === "slam") drawMap3d(d); if (["hands", "quality"].includes(S.tab)) drawCharts(d); placeInspThumb(true); };
   onTime(d);
@@ -754,7 +868,7 @@ function onTime(d, presented) {
   if (S.tab === "hands" || S.tab === "quality") drawCharts(d);
   if (S.tab === "slam" && M.cv) drawMap3d(d);
 }
-const segAt = (d, t) => d.segments.findIndex((s) => t >= s.start_s && t < s.end_s);
+const segAt = (d, t) => d.eff.findIndex((s) => !s._rejected && t >= s.start_s && t < s.end_s);
 
 function drawOverlay(d) {
   const vid = P.video, cv = $("#ov");
@@ -764,6 +878,19 @@ function drawOverlay(d) {
   const vw = vid.videoWidth || d.meta.width, vh = vid.videoHeight || d.meta.height;
   const sc = Math.min(w / vw, h / vh), ox = (w - vw * sc) / 2, oy = (h - vh * sc) / 2, W = vw * sc, H = vh * sc;
   const t = P.t;
+  if (d.faces) { // faces are always blurred in what the studio shows: drawn from a tiny copy, scaled back up
+    for (const [x0, y0, x1, y1] of facesAt(d.faces, t)) {
+      const bw = x1 - x0, bh = y1 - y0, a = Math.max(0, x0 - 0.35 * bw), b = Math.max(0, y0 - 0.35 * bh);
+      const c = Math.min(1, x1 + 0.35 * bw), e = Math.min(1, y1 + 0.35 * bh);
+      const dw = (c - a) * W, dh = (e - b) * H;
+      if (dw < 2 || dh < 2) continue;
+      const tmp = (P.blurCv ||= document.createElement("canvas"));
+      tmp.width = Math.max(2, Math.round(dw / 12)); tmp.height = Math.max(2, Math.round(dh / 12));
+      tmp.getContext("2d").drawImage(vid, a * vw, b * vh, (c - a) * vw, (e - b) * vh, 0, 0, tmp.width, tmp.height);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(tmp, ox + a * W, oy + b * H, dw, dh);
+    }
+  }
   if (P.layers.hands && d.tracks) {
     const i = nearestIndex(d.tracks.t, t);
     for (const side of ["left", "right"]) {
@@ -796,7 +923,7 @@ function drawOverlay(d) {
   if (P.layers.caption) {
     const k = segAt(d, t);
     if (k >= 0) {
-      const s = d.segments[k];
+      const s = d.eff[k];
       const g = ctx.createLinearGradient(0, oy + H - 90, 0, oy + H);
       g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.8)");
       ctx.fillStyle = g; ctx.fillRect(ox, oy + H - 90, W, 90);
@@ -837,7 +964,7 @@ function drawMinimap(ctx, sl, t, x0, y0, size) {
 }
 
 // ------------------------------------------------------------------ timeline: one lane per annotation type, planned ones dashed
-const LANES = [["steps", "Steps", "actions", 24], ["left", "Left hand", "hands", 10], ["right", "Right hand", "hands", 10], ["events", "Hand events", "hands", 14],
+const LANES = [["episodes", "Episodes", "actions", 8], ["steps", "Steps", "actions", 24], ["left", "Left hand", "hands", 10], ["right", "Right hand", "hands", 10], ["events", "Hand events", "hands", 14],
   ["quality", "Quality", "quality", 10], ["slam", "3D map", "slam", 10], ["objects", "Objects", "objects", 8, true], ["gaze", "Gaze", "gaze", 8, true], ["audio", "Audio", "audio", 8, true], ["intent", "Intent", "intent", 8, true]];
 const RULER = 24, GAP = 10;
 const hexA = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
@@ -871,13 +998,29 @@ function drawTimeline(d) {
     if (l.planned) { ctx.strokeStyle = COL.plannedLine; ctx.setLineDash([3, 4]); roundRect(ctx, 0.5, l.y + 0.5, w - 1, l.h - 1, 4); ctx.stroke(); ctx.setLineDash([]); }
     else { ctx.fillStyle = l.tint; roundRect(ctx, 0, l.y, w, l.h, Math.min(5, l.h / 2)); ctx.fill(); }
   }
+  const le = L.episodes;
+  for (const e of d.hierarchy?.episodes || []) {
+    ctx.fillStyle = e.status === "ready" ? COL.ok : COL.warn;
+    const x0 = X(e.start_s), x1 = Math.max(x0 + 3, X(e.end_s) - 1.5);
+    roundRect(ctx, x0, le.y, x1 - x0, le.h, 3); ctx.fill();
+  }
   const s0 = L.steps;
-  d.segments.forEach((s, k) => {
-    ctx.fillStyle = !s.instruction ? COL.grey : s.needs_review ? COL.warn : COL.ok;
+  d.eff.forEach((s, k) => {
+    const fill = s._rejected ? COL.grey : !s.instruction ? COL.grey : s.needs_review ? COL.warn : COL.ok;
     const x0 = X(s.start_s), x1 = Math.max(x0 + 2, X(s.end_s) - 1.5);
-    roundRect(ctx, x0, s0.y, x1 - x0, s0.h, 5); ctx.fill();
-    if (k === P.sel) { ctx.strokeStyle = COL.l1; ctx.lineWidth = 1.5; ctx.stroke(); }
-    if (x1 - x0 > 18) { ctx.fillStyle = inFill(ctx.fillStyle); ctx.font = `600 10.5px ${FONT}`; ctx.textAlign = "center"; ctx.fillText(k + 1, (x0 + x1) / 2, s0.y + s0.h / 2 + 0.5); }
+    ctx.globalAlpha = s._rejected ? 0.35 : 1;
+    ctx.fillStyle = fill; roundRect(ctx, x0, s0.y, x1 - x0, s0.h, 5); ctx.fill();
+    ctx.globalAlpha = 1;
+    if (s._rejected) { // struck through: left out of every export
+      ctx.strokeStyle = COL.l3; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x0 + 2, s0.y + s0.h / 2); ctx.lineTo(x1 - 2, s0.y + s0.h / 2); ctx.stroke();
+    }
+    if (s._edited) { ctx.strokeStyle = COL.l1; ctx.lineWidth = 1.2; ctx.setLineDash([3, 2]); roundRect(ctx, x0 + 0.5, s0.y + 0.5, x1 - x0 - 1, s0.h - 1, 5); ctx.stroke(); ctx.setLineDash([]); }
+    if (k === P.sel) {
+      ctx.strokeStyle = COL.l1; ctx.lineWidth = 1.6; roundRect(ctx, x0, s0.y, x1 - x0, s0.h, 5); ctx.stroke();
+      ctx.fillStyle = COL.l1; for (const x of [x0, x1]) { roundRect(ctx, x - 2.5, s0.y - 3, 5, s0.h + 6, 2); ctx.fill(); } // drag handles
+    }
+    if (s._decision === "accepted" && x1 - x0 > 30) { ctx.fillStyle = inFill(fill); ctx.font = `700 9px ${FONT}`; ctx.textAlign = "right"; ctx.fillText("✓", x1 - 4, s0.y + 7); }
+    if (x1 - x0 > 18) { ctx.fillStyle = inFill(fill); ctx.font = `600 10.5px ${FONT}`; ctx.textAlign = "center"; ctx.fillText(k + 1, (x0 + x1) / 2, s0.y + s0.h / 2 + 0.5); }
   });
   if (d.signals) for (const side of ["left", "right"]) {
     const l = L[side], vis = d.signals[`${side}_visible`], ts = d.signals.t;
@@ -912,7 +1055,8 @@ function tlHover(e, d) {
   const lane = tlLayout().find((l) => y >= l.y - GAP / 2 && y <= l.y + l.h + GAP / 2);
   let text = fmtT(t);
   const key = lane?.key;
-  if (key === "steps") { const k = segAt(d, t); if (k >= 0) { const s = d.segments[k]; text = `Step ${k + 1} · ${s.instruction || "unlabelled"} · ${s.needs_review ? "review" : "accepted"} (${s.confidence.toFixed(2)})`; } else text += " · no step"; }
+  if (key === "episodes") { const e = (d.hierarchy?.episodes || []).find((e) => t >= e.start_s && t < e.end_s); text = e ? `${e.id.replace("e", "Episode ")} · ${e.task} · ${e.status}${e.reasons.length ? " · " + e.reasons.join("; ") : ""}` : `${text} · no episode`; }
+  else if (key === "steps") { const k = segAt(d, t); if (k >= 0) { const s = d.eff[k]; text = `Step ${k + 1} · ${s.instruction || "unlabelled"} · ${s.needs_review ? "review" : "accepted"} (${s.confidence.toFixed(2)})`; } else text += " · no step"; }
   else if (key === "events") { const c = d.candidates.reduce((b, c) => (Math.abs(c.t_s - t) < Math.abs((b?.t_s ?? 1e9) - t) ? c : b), null); if (c && (Math.abs(c.t_s - t) * r.width) / d.meta.duration_s < 6) text = `${c.id} · ${fmtT(c.t_s)} · ${c.hand || ""} hand ${KIND[c.kind]}`; }
   else if (key === "quality") { const u = d.unusable.find((u) => t >= u.start_s && t < u.end_s); text += u ? ` · unusable: ${u.reason}` : " · usable"; }
   else if (key === "slam" && d.slam) { const i = nearestIndex(d.slam.t, t); text += d.slam.status[i] ? ` · located in map ${d.slam.segment[i]}` : " · not located"; }
@@ -939,7 +1083,7 @@ function renderTab(d) {
     <p>When it is, ${esc(TYPES[t].name.toLowerCase())} gets its own lane on the timeline (dashed below for now), its own layer on the video and its own tables.</p></div>`;
 }
 function tabOverview(d, b) {
-  const s = d.stats, segs = d.segments;
+  const s = d.stats, segs = d.eff;
   const acc = segs.filter((x) => !x.needs_review).length;
   const cost = d.cost.filter((c) => c.calls || c.cached_calls);
   const have = { actions: segs.length > 0, hands: !!d.tracks, scene: !!d.scene.task, slam: !!d.slam, quality: true };
@@ -955,6 +1099,8 @@ function tabOverview(d, b) {
         return `<button class="row" style="--inset:46px;min-height:40px;padding:7px 12px" data-go="${l.id}"><span class="glyph ${planned ? "hollow" : ""}" style="--c:${T.c};width:24px;height:24px">${ICON[l.id]}</span>
           <span style="min-width:0"><div class="t">${esc(T.name)}</div><div class="s">${esc(planned ? "on the roadmap" : note[l.id])}</div></span>${tag}</button>`;
       }).join("")}</div></div>
+    ${d.review?.version ? `<div class="box"><div class="box-h"><span>Human review</span><span class="tag ok">v${d.review.version}</span></div><div class="kv" style="grid-template-columns:100px 1fr;font-size:12px"><span class="l3">Saved</span><span>${new Date(d.review.saved * 1000).toLocaleString()}</span><span class="l3">Decided</span><span>${d.eff.filter((x) => x._decision === "accepted").length} accepted, ${d.eff.filter((x) => x._rejected).length} rejected, ${d.eff.filter((x) => x._edited).length} corrected</span></div></div>` : ""}
+    ${healthBox(d.health)}
     <div class="box"><div class="box-h"><span>How this clip was made</span></div><dl class="kv" style="grid-template-columns:100px 1fr;font-size:12px">
       <dt>Pipeline</dt><dd>version ${esc(d.pipeline_version)}</dd><dt>Hand tracker</dt><dd>${esc(d.hand_backend)}</dd>
       <dt>Events</dt><dd>${s.events ?? "–"} measured, ${s.candidates ?? "–"} kept</dd><dt>Boundaries</dt><dd>${s.boundaries_frame_exact ?? 0} of ${s.boundaries_measured ?? 0} exact to the frame</dd>
@@ -964,27 +1110,100 @@ function tabOverview(d, b) {
   b.querySelectorAll("[data-go]").forEach((x) => (x.onclick = () => selectTab(d, x.dataset.go)));
 }
 function tabActions(d, b) {
-  const segs = d.segments;
-  const n = { all: segs.length, accepted: segs.filter((s) => !s.needs_review).length, review: segs.filter((s) => s.needs_review).length };
+  const segs = d.eff;
+  const n = { all: segs.length, review: segs.filter((s) => !s._rejected && s.needs_review).length,
+    accepted: segs.filter((s) => !s._rejected && !s.needs_review).length, rejected: segs.filter((s) => s._rejected).length };
   b.innerHTML = `<div class="box now" id="nowPanel"></div>
-    <div class="filters">${segHtml("stepF", [["all", `All ${n.all}`], ["accepted", `Accepted ${n.accepted}`], ["review", `Review ${n.review}`]], P.filter, "sm")}</div>
-    <div class="steps" id="stepRows"></div>`;
+    <div class="filters">${segHtml("stepF", [["all", `All ${n.all}`], ["review", `Review ${n.review}`], ["accepted", `Accepted ${n.accepted}`], ["rejected", `Rejected ${n.rejected}`]], P.filter, "sm")}
+      <button class="btn btn-sm" id="addStep" title="Add a step the machine missed, at the playhead (N)">${ICON.plus}Add</button></div>
+    ${d.dirty ? '<p class="l3" style="font-size:11.5px;margin:-4px 2px 0">Episodes regroup when you save.</p>' : ""}
+    <div class="steps" id="stepRows"></div>
+    <p class="l3 keys">Keys: <kbd>A</kbd> accept · <kbd>R</kbd> reject · <kbd>E</kbd> edit · <kbd>J</kbd>/<kbd>K</kbd> next/previous · <kbd>N</kbd> add a step · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save. Drag a selected step's edges on the timeline to move them.</p>`;
+  const show = (s) => P.filter === "all" || (P.filter === "rejected" ? s._rejected : !s._rejected && (P.filter === "accepted" ? !s.needs_review : s.needs_review));
   const draw = () => {
-    const rows = segs.map((s, k) => ({ s, k })).filter(({ s }) => P.filter === "all" || (P.filter === "accepted" ? !s.needs_review : s.needs_review));
-    $("#stepRows").innerHTML = rows.length ? rows.map(({ s, k }) => {
-      const h = Object.fromEntries((s.hand_actions || []).map((x) => [x.side, x]));
-      return `<button class="step ${k === P.sel ? "open" : ""}" data-k="${k}"><span class="no">${k + 1}</span><span class="tx">${esc(s.instruction || s.label_note || "Not labelled")}</span>
-        <span class="st"><span class="dot" style="--c:${!s.instruction ? COL.grey : s.needs_review ? COL.warn : COL.ok}"></span></span>
-        <span class="tm">${fmtT(s.start_s)} – ${fmtT(s.end_s)} · ${s.confidence.toFixed(2)}</span>
-        ${k === P.sel ? `<span class="step-more"><span class="hands2">${["left", "right"].map((side) => `<span class="hand" style="--c:${COL[side]}"><div class="w">${side}</div><div class="v">${esc(h[side]?.verb || "–")}</div><div class="o">${esc(h[side]?.object || "")}</div></span>`).join("")}</span>
-          <span class="checks">${s.checks.map((c) => `<span class="check ${c.status}"><span class="dot"></span><span><span class="cap">${esc(c.name.replace(/_/g, " "))}</span>${c.detail ? `<div class="d">${esc(c.detail)}</div>` : ""}</span></span>`).join("")}</span>
-          <span class="l3" style="font-size:11px">Frames ${s.start_frame}–${s.end_frame} · ${esc(s.boundary_source)} boundaries · ${esc(s.labeler_model || "no model")}${s.escalated ? " · second opinion" : ""}</span></span>` : ""}</button>`;
-    }).join("") : `<div class="l3" style="padding:16px 10px">No steps here.</div>`;
-    $("#stepRows").querySelectorAll(".step").forEach((r) => (r.onclick = () => { const k = +r.dataset.k; P.sel = P.sel === k ? -1 : k; seek(segs[k].start_s + 0.01); draw(); P.curRow = -2; markCurrentStep(d); drawTimeline(d); }));
+    const epOf = {};
+    for (const e of d.hierarchy?.episodes || []) for (const sid of e.steps) epOf[sid] = e;
+    let html = "", lastEp = null;
+    segs.forEach((s, k) => {
+      if (!show(s)) return;
+      const ep = epOf[s.segment_id] || null;
+      if (ep !== lastEp && ep) html += episodeHeader(d, ep);
+      lastEp = ep;
+      html += stepRow(d, s, k);
+    });
+    $("#stepRows").innerHTML = html || `<div class="l3" style="padding:16px 10px">No steps here.</div>`;
+    $("#stepRows").querySelectorAll(".step").forEach((r) => {
+      const open = () => { const k = +r.dataset.k; P.sel = P.sel === k ? -1 : k; seek(segs[k].start_s + 0.01); draw(); P.curRow = -2; markCurrentStep(d); drawTimeline(d); };
+      r.querySelector(".step-main").onclick = open;
+      r.querySelector(".step-main").onkeydown = (e) => { if (e.key === "Enter") open(); };
+    });
+    wireDecisions(d, $("#stepRows"));
+    $("#stepRows").querySelectorAll("[data-task]").forEach((btn) => (btn.onclick = () => renameTask(d, btn.dataset.task)));
+    if (P.editing != null) {
+      const inp = $("#editIns");
+      if (inp) { inp.focus(); inp.select(); }
+    }
   };
+  P.redrawSteps = draw;
   segWire($("#stepF"), (v) => { P.filter = v; draw(); P.curRow = -2; markCurrentStep(d); });
+  $("#addStep").onclick = () => addStep(d);
   draw();
   P.nowK = undefined; updateNow(d); markCurrentStep(d);
+}
+function episodeHeader(d, e) {
+  const tag = e.status === "ready" ? '<span class="tag ok">Ready</span>' : '<span class="tag warn">Needs a look</span>';
+  return `<div class="ep-h"><div class="ep-top"><span class="ep-no">${e.id.replace("e", "Episode ")}</span>${tag}<span class="mono l3">${fmtT(e.start_s)} – ${fmtT(e.end_s)}</span></div>
+    <button class="ep-task" data-task="${e.id}" title="Rename this episode's task">${ICON.edit}<span>${esc(e.task)}</span></button>
+    ${e.reasons.length ? `<div class="ep-why">${esc(e.reasons.join(" · "))}</div>` : ""}</div>`;
+}
+function stepRow(d, s, k) {
+  const open = k === P.sel;
+  const h = Object.fromEntries((s.hand_actions || []).map((x) => [x.side, x]));
+  const atomic = (d.hierarchy?.atomic || []).filter((a) => a.step === s.segment_id);
+  const dot = s._rejected ? COL.grey : !s.instruction ? COL.grey : s.needs_review ? COL.warn : COL.ok;
+  const editing = P.editing === k;
+  return `<div class="step ${open ? "open" : ""} ${s._rejected ? "rejected" : ""}" data-k="${k}">
+    <div class="step-main" role="button" tabindex="0"><span class="no">${k + 1}</span><span class="tx">${esc(s.instruction || s.label_note || "Not labelled")}</span>
+      <span class="st">${s._decision ? `<span class="you" title="${s._decision === "accepted" ? "Accepted" : "Rejected"} by you">${s._decision === "accepted" ? "✓" : "✕"}</span>` : ""}<span class="dot" style="--c:${dot}"></span></span>
+      <span class="tm">${fmtT(s.start_s)} – ${fmtT(s.end_s)} · ${s._added ? "added by you" : s.confidence.toFixed(2) + (s._edited ? " · edited" : "")}</span></div>
+    ${open ? `<div class="step-more">
+      ${editing ? `<div class="edit-row"><input class="field" id="editIns" value="${esc(s.instruction)}" maxlength="300" aria-label="Instruction"><button class="btn btn-sm btn-primary" data-act="save-edit">Save</button><button class="btn btn-sm" data-act="cancel-edit">Cancel</button></div>` : ""}
+      ${decisionButtons(s, k, true)}
+      <span class="hands2">${["left", "right"].map((side) => `<span class="hand" style="--c:${COL[side]}"><div class="w">${side}</div><div class="v">${esc(h[side]?.verb || "–")}</div><div class="o">${esc(h[side]?.object || "")}</div></span>`).join("")}</span>
+      ${atomic.length ? `<div class="atomic"><div class="lbl-h">Atomic actions</div>${atomic.map((a) => `<div><span class="dot" style="--c:${COL[a.side]}"></span><b>${esc(a.verb)}</b> ${esc(a.object)} <span class="l3 mono">${fmtT(a.start_s)} – ${fmtT(a.end_s)} · ${a.from} → ${a.to}</span></div>`).join("")}</div>` : ""}
+      <span class="checks">${s.checks.map((c) => `<span class="check ${c.status}"><span class="dot"></span><span><span class="cap">${esc(c.name.replace(/_/g, " "))}</span>${c.detail ? `<div class="d">${esc(c.detail)}</div>` : ""}</span></span>`).join("")}</span>
+      <span class="l3" style="font-size:11px">Frames ${s.start_frame}–${s.end_frame} · ${s._edited && s.boundary_source !== "human" ? "moved by you" : esc(s.boundary_source) + " boundaries"} · ${esc(s.labeler_model || "no model")}${s.escalated ? " · second opinion" : ""}</span></div>` : ""}
+  </div>`;
+}
+function reviewTag(s) {
+  if (s._added) return '<span class="tag info">Added by you</span>';
+  if (s._rejected) return '<span class="tag mute">Rejected</span>';
+  if (s._decision === "accepted") return '<span class="tag ok">Accepted by you</span>';
+  return statusTag(s);
+}
+function decisionButtons(s, k, withEdit = false) {
+  if (s._added) return `<div class="decide"><button class="btn btn-sm" data-act="edit" data-k="${k}" title="Write the instruction (E)">${ICON.edit}${s.instruction ? "Edit" : "Write instruction"}</button>
+    <button class="btn btn-sm btn-plain" data-act="remove" data-k="${k}" title="Remove the step you added (R)">${ICON.x}Remove</button></div>`;
+  return `<div class="decide">
+    <button class="btn btn-sm ${s._decision === "accepted" ? "on-ok" : ""}" data-act="accept" data-k="${k}" title="Accept (A)">${ICON.check}Accept</button>
+    <button class="btn btn-sm ${s._decision === "rejected" ? "on-bad" : ""}" data-act="reject" data-k="${k}" title="Reject: left out of every export (R)">${ICON.x}Reject</button>
+    ${withEdit ? `<button class="btn btn-sm" data-act="edit" data-k="${k}" title="Correct the instruction (E)">${ICON.edit}Edit</button>` : ""}
+    ${s._decision || s._edited ? `<button class="btn btn-sm btn-plain" data-act="reset" data-k="${k}" title="Back to the machine's version">Reset</button>` : ""}</div>`;
+}
+function wireDecisions(d, root) {
+  root.querySelectorAll("[data-act]").forEach((btn) => (btn.onclick = (e) => {
+    e.stopPropagation();
+    const k = +btn.dataset.k, act = btn.dataset.act;
+    if (act === "accept") setDecision(d, k, "accepted");
+    else if (act === "reject") setDecision(d, k, "rejected");
+    else if (act === "edit") startEditing(d, k);
+    else if (act === "reset") resetStep(d, k);
+    else if (act === "remove") removeAdded(d, k);
+    else if (act === "save-edit") commitEdit(d);
+    else if (act === "cancel-edit") { P.editing = null; P.redrawSteps?.(); }
+  }));
+  const inp = root.querySelector("#editIns");
+  if (inp) inp.onkeydown = (e) => { if (e.key === "Enter") commitEdit(d); if (e.key === "Escape") { P.editing = null; P.redrawSteps?.(); } e.stopPropagation(); };
 }
 function markCurrentStep(d) {
   const box = $("#stepRows"); if (!box) return;
@@ -1006,20 +1225,22 @@ function updateNow(d) {
   if (k === P.nowK && el.childElementCount) return;
   P.nowK = k;
   if (k < 0) {
-    const next = d.segments.find((s) => s.start_s > P.t);
+    const next = d.eff.find((s) => s.start_s > P.t);
     el.innerHTML = `<div class="lbl"><span>Now</span></div><div class="ins none">No step at this moment</div>${next ? `<button class="btn btn-sm" id="toNext" style="justify-self:start">Next step at ${fmtT(next.start_s)}</button>` : ""}`;
     if (next) $("#toNext").onclick = () => seek(next.start_s + 0.01);
     return;
   }
-  const s = d.segments[k];
+  const s = d.eff[k];
   const hands = Object.fromEntries((s.hand_actions || []).map((h) => [h.side, h]));
   const checks = [...s.checks].sort((a, b) => ({ fail: 0, warn: 1, pass: 2 }[a.status] - { fail: 0, warn: 1, pass: 2 }[b.status]));
-  el.innerHTML = `<div class="lbl"><span>Now · step ${k + 1} of ${d.segments.length}</span>${statusTag(s)}</div>
-    <div class="ins ${s.instruction ? "" : "none"}">${esc(s.instruction || s.label_note || "Not labelled")}</div>
+  el.innerHTML = `<div class="lbl"><span>Now · step ${k + 1} of ${d.eff.length}</span>${reviewTag(s)}</div>
+    <div class="ins ${s.instruction ? "" : "none"} ${s._rejected ? "struck" : ""}">${esc(s.instruction || s.label_note || "Not labelled")}</div>
     <div class="hands2">${["left", "right"].map((side) => `<div class="hand" style="--c:${COL[side]}"><div class="w">${side}</div><div class="v">${esc(hands[side]?.verb || "–")}</div><div class="o">${esc(hands[side]?.object || "")}</div></div>`).join("")}</div>
     <div class="lbl"><span>Confidence</span>${confHtml(s.confidence)}</div>
     <div class="checks">${checks.filter((c) => c.status !== "pass").map((c) => `<div class="check ${c.status}"><span class="dot"></span><span><span class="cap">${esc(c.name.replace(/_/g, " "))}</span>${c.detail ? `<div class="d">${esc(c.detail)}</div>` : ""}</span></div>`).join("")
-      || `<div class="check pass"><span class="dot"></span><span>All ${checks.length} checks passed</span></div>`}</div>`;
+      || `<div class="check pass"><span class="dot"></span><span>All ${checks.length} checks passed</span></div>`}</div>
+    ${decisionButtons(s, k)}`;
+  wireDecisions(d, el);
 }
 function tabHands(d, b) {
   const s = d.stats;
@@ -1052,15 +1273,492 @@ function tabQuality(d, b) {
   drawCharts(d);
 }
 function tabReview(d, b) {
-  const items = d.segments.map((s, k) => ({ s, k })).filter(({ s }) => s.needs_review);
-  b.innerHTML = items.length ? `<div class="box" style="padding:4px 0">${items.map(({ s, k }) => `<button class="row" style="--inset:46px;align-items:start" data-k="${k}">
+  const items = d.eff.map((s, k) => ({ s, k })).filter(({ s }) => s.needs_review && !s._rejected);
+  const done = d.eff.filter((s) => s._decision).length;
+  b.innerHTML = `${goldBox(d)}<div class="metrics"><div><b>${items.length}</b><span>steps still to check</span></div><div><b>${done}</b><span>decided by you${d.dirty ? " (unsaved)" : ""}</span></div></div>
+    ${items.length ? `<div class="box" style="padding:4px 0">${items.map(({ s, k }) => `<div class="row qrow" style="--inset:46px;align-items:start">
       <span class="mono l3" style="width:22px;padding-top:1px">${k + 1}</span>
       <span style="min-width:0"><div class="t" style="white-space:normal">${esc(s.instruction || s.label_note || "Not labelled")}</div><div class="s">${fmtT(s.start_s)} – ${fmtT(s.end_s)} · confidence ${s.confidence.toFixed(2)}</div>
-        <div class="checks" style="margin-top:6px">${s.checks.filter((c) => c.status !== "pass").map((c) => `<div class="check ${c.status}"><span class="dot"></span><span><span class="cap">${esc(c.name.replace(/_/g, " "))}</span>${c.detail ? `<div class="d">${esc(c.detail)}</div>` : ""}</span></div>`).join("") || '<div class="check warn"><span class="dot"></span><span>Low overall confidence</span></div>'}</div></span>
-      <span class="end" style="padding-top:1px">${ICON.play}</span></button>`).join("")}</div>`
-    : `<div class="planned-note"><span class="glyph" style="--c:${COL.ok}">${ICON.check}</span><h3>Nothing to review</h3><p>Every step passed its checks.</p></div>`;
-  b.querySelectorAll("[data-k]").forEach((x) => (x.onclick = () => { const k = +x.dataset.k; P.sel = k; seek(d.segments[k].start_s + 0.01); P.video?.play(); }));
+        <div class="checks" style="margin-top:6px">${s.checks.filter((c) => c.status !== "pass").map((c) => `<div class="check ${c.status}"><span class="dot"></span><span><span class="cap">${esc(c.name.replace(/_/g, " "))}</span>${c.detail ? `<div class="d">${esc(c.detail)}</div>` : ""}</span></div>`).join("") || '<div class="check warn"><span class="dot"></span><span>Low overall confidence</span></div>'}</div>
+        ${decisionButtons(s, k)}</span>
+      <button class="btn btn-sm btn-plain" data-watch="${k}" title="Watch this step">${ICON.play}</button></div>`).join("")}</div>`
+      : `<div class="planned-note"><span class="glyph" style="--c:${COL.ok}">${ICON.check}</span><h3>Nothing left to review</h3><p>Every step passed its checks or has been decided.${d.dirty ? " Save to keep your decisions." : ""}</p></div>`}`;
+  wireDecisions(d, b); wireGold(d, b);
+  b.querySelectorAll("[data-watch]").forEach((x) => (x.onclick = () => { const k = +x.dataset.watch; P.sel = k; seek(d.eff[k].start_s + 0.01); P.video?.play(); }));
 }
+
+// ------------------------------------------------------------------ faces: always blurred in what the studio shows
+function prepFaces(f) {
+  if (!f) return null;
+  const by = f.t.map(() => []);
+  f.frame.forEach((i, j) => by[i].push(f.boxes[j]));
+  return { kind: f.kind, hold: f.hold, t: f.t, by };
+}
+function facesAt(f, t) {
+  const out = [];
+  let i = Math.max(0, nearestIndex(f.t, t - f.hold));
+  for (; i < f.t.length && f.t[i] <= t + f.hold; i++) if (Math.abs(f.t[i] - t) <= f.hold) out.push(...f.by[i]);
+  return out;
+}
+
+// ------------------------------------------------------------------ human review: decisions, corrections, undo / redo, versions
+// The machine's steps stay as they are; a reviewer's decisions sit on top (d.rv) and every save is a new
+// version on the server. The page always shows the steps as reviewed, unsaved changes included.
+function initReview(d) {
+  d.raw = d.raw || d.segments;
+  const r = d.review || { version: 0, steps: {}, tasks: {} };
+  d.rv = { base: r.version, steps: structuredClone(r.steps || {}), tasks: structuredClone(r.tasks || {}), added: structuredClone(r.added || {}) };
+  d.undo = []; d.redo = []; d.dirty = false; P.editing = null;
+  rebuildEffective(d);
+}
+// A step the reviewer added is a base step like the machine's: decisions and corrections sit on top of it.
+function addedSeg(d, id, a) {
+  const fps = d.meta.fps;
+  return { segment_id: id, start_s: a.start_s, end_s: a.end_s, start_frame: Math.round(a.start_s * fps), end_frame: Math.round(a.end_s * fps),
+    instruction: a.instruction || "", hand_actions: [], confidence: 1, needs_review: false, boundary_source: "human", labeler_model: "person",
+    checks: [{ name: "human_added", status: "pass", detail: "Added by you: the machine missed this step." }], _added: true };
+}
+const baseSegs = (d) => [...d.raw, ...Object.entries(d.rv.added || {}).map(([id, a]) => addedSeg(d, id, a))];
+const baseSeg = (d, sid) => baseSegs(d).find((x) => x.segment_id === sid);
+function rebuildEffective(d) {
+  const R = d.rv.steps, fps = d.meta.fps;
+  d.eff = baseSegs(d).map((s) => {
+    const e = R[s.segment_id] || {};
+    const x = { ...s, _decision: e.decision || null, _rejected: e.decision === "rejected", _edited: ["instruction", "start_s", "end_s"].some((k) => k in e) };
+    if (e.instruction) x.instruction = e.instruction;
+    if (e.start_s != null) { x.start_s = e.start_s; x.start_frame = Math.round(e.start_s * fps); }
+    if (e.end_s != null) { x.end_s = e.end_s; x.end_frame = Math.round(e.end_s * fps); }
+    if (e.decision === "accepted") x.needs_review = false;
+    return x;
+  }).sort((a, b) => a.start_s - b.start_s);
+}
+const snapshot = (d) => JSON.stringify({ steps: d.rv.steps, tasks: d.rv.tasks, added: d.rv.added || {} });
+function restoreSnapshot(d, snap) { const o = JSON.parse(snap); d.rv.steps = o.steps; d.rv.tasks = o.tasks; d.rv.added = o.added || {}; }
+function mutate(d, fn) {
+  d.undo.push(snapshot(d)); if (d.undo.length > 300) d.undo.shift();
+  d.redo = [];
+  fn(d.rv);
+  afterChange(d);
+}
+function afterChange(d) {
+  rebuildEffective(d);
+  d.dirty = snapshot(d) !== JSON.stringify({ steps: d.review.steps || {}, tasks: d.review.tasks || {}, added: d.review.added || {} });
+  refreshReviewUI(d);
+}
+function refreshReviewUI(d) {
+  renderReviewBar(d);
+  drawTimeline(d); drawOverlay(d);
+  const body = $("#tabBody"), top = body?.scrollTop || 0;
+  if (["actions", "review", "overview"].includes(S.tab)) { renderTab(d); if (body) body.scrollTop = top; }
+  P.nowK = undefined; updateNow(d);
+}
+const entry = (rv, sid) => (rv.steps[sid] ||= {});
+function tidy(rv, sid) { if (rv.steps[sid] && !Object.keys(rv.steps[sid]).length) delete rv.steps[sid]; }
+function setDecision(d, k, dec) {
+  const sid = d.eff[k]?.segment_id; if (!sid) return;
+  if (d.eff[k]._added && dec === "rejected") return removeAdded(d, k);
+  mutate(d, (rv) => { const e = entry(rv, sid); if (e.decision === dec) delete e.decision; else e.decision = dec; tidy(rv, sid); });
+}
+function resetStep(d, k) { const sid = d.eff[k]?.segment_id; if (sid) mutate(d, (rv) => { delete rv.steps[sid]; }); }
+function removeAdded(d, k) {
+  const sid = d.eff[k]?.segment_id; if (!sid) return;
+  P.sel = -1; P.editing = null;
+  mutate(d, (rv) => { delete rv.added[sid]; delete rv.steps[sid]; });
+}
+// Add a step the machine missed, at the playhead, filling the gap up to the next step (at most 2 s); the
+// instruction field opens straight away.
+function addStep(d) {
+  const t = Math.round(P.t * d.meta.fps) / d.meta.fps, dur = d.meta.duration_s;
+  const live = d.eff.filter((x) => !x._rejected);
+  if (live.some((x) => t >= x.start_s && t < x.end_s)) return toast("There is already a step here. Move to a gap, or drag a step's edge to make room.");
+  const nextStart = Math.min(dur, ...live.filter((x) => x.start_s >= t).map((x) => x.start_s));
+  const end = Math.min(nextStart, t + 2);
+  if (end - t < 0.2) return toast("Not enough room here for a step: drag the next step's edge first.");
+  const n = Math.max(0, ...Object.keys(d.rv.added || {}).map((k) => +k.slice(1) || 0)) + 1, id = `h${n}`;
+  P.video?.pause();
+  mutate(d, (rv) => { (rv.added ||= {})[id] = { start_s: Math.round(t * 1000) / 1000, end_s: Math.round(end * 1000) / 1000, instruction: "" }; });
+  const k = d.eff.findIndex((x) => x.segment_id === id);
+  startEditing(d, k);
+}
+function startEditing(d, k) {
+  if (S.tab !== "actions") selectTab(d, "actions");
+  P.sel = k; P.editing = k; seek(d.eff[k].start_s + 0.01);
+  P.redrawSteps?.(); drawTimeline(d);
+}
+function commitEdit(d) {
+  const k = P.editing, inp = $("#editIns"); if (k == null || !inp) return;
+  const s = d.eff[k], orig = baseSeg(d, s.segment_id), text = inp.value.trim();
+  P.editing = null;
+  if (s._added) return mutate(d, (rv) => { rv.added[s.segment_id].instruction = text; }); // the reviewer's own step: change it in place
+  mutate(d, (rv) => { const e = entry(rv, s.segment_id); if (!text || text === orig.instruction) delete e.instruction; else e.instruction = text; tidy(rv, s.segment_id); });
+}
+function renameTask(d, eid) {
+  const ep = d.hierarchy.episodes.find((e) => e.id === eid);
+  const name = prompt(`Task for ${eid.replace("e", "episode ")}`, ep?.task || "");
+  if (name == null) return;
+  mutate(d, (rv) => { if (name.trim()) rv.tasks[eid] = name.trim(); else delete rv.tasks[eid]; });
+}
+function jumpStep(d, dir) {
+  const live = d.eff.map((s, k) => ({ s, k })).filter(({ s }) => !s._rejected);
+  if (!live.length) return;
+  const cur = P.sel >= 0 ? P.sel : segAt(d, P.t);
+  const pos = live.findIndex(({ k }) => k === cur);
+  const nxt = pos < 0 ? (dir > 0 ? live.find(({ s }) => s.start_s > P.t) || live.at(-1) : [...live].reverse().find(({ s }) => s.end_s < P.t) || live[0])
+    : live[clamp(pos + dir, 0, live.length - 1)];
+  P.sel = nxt.k; seek(nxt.s.start_s + 0.01);
+  if (S.tab === "actions") P.redrawSteps?.();
+  drawTimeline(d);
+}
+function undoReview(d) { if (!d.undo.length) return; d.redo.push(snapshot(d)); restoreSnapshot(d, d.undo.pop()); afterChange(d); }
+function redoReview(d) { if (!d.redo.length) return; d.undo.push(snapshot(d)); restoreSnapshot(d, d.redo.pop()); afterChange(d); }
+
+// dragging a selected step's edge on the timeline; snaps to measured hand events, else to whole frames
+function edgeAt(d, e) {
+  const tl = $("#tl"), r = tl.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const lane = tlLayout().find((l) => l.key === "steps");
+  if (y < lane.y - 6 || y > lane.y + lane.h + 6 || P.sel < 0) return null;
+  const s = d.eff[P.sel]; if (!s || s._rejected) return null;
+  const X = (t) => (t / d.meta.duration_s) * r.width;
+  if (Math.abs(x - X(s.start_s)) <= 6) return { k: P.sel, sid: s.segment_id, edge: "start" };
+  if (Math.abs(x - X(s.end_s)) <= 6) return { k: P.sel, sid: s.segment_id, edge: "end" };
+  return null;
+}
+function beginEdit(d) { P.dragSnap = snapshot(d); }
+function dragEdge(d, e) {
+  const tl = $("#tl"), r = tl.getBoundingClientRect(), dur = d.meta.duration_s, fps = d.meta.fps;
+  let t = clamp((e.clientX - r.left) / r.width, 0, 1) * dur;
+  const near = d.candidates.reduce((b, c) => (Math.abs(c.t_s - t) < Math.abs((b?.t_s ?? 1e9) - t) ? c : b), null);
+  if (near && (Math.abs(near.t_s - t) / dur) * r.width <= 6) t = near.t_s; else t = Math.round(t * fps) / fps;
+  const s = d.eff[P.drag.k], live = d.eff.filter((x) => !x._rejected && x !== s);
+  const prevEnd = Math.max(0, ...live.filter((x) => x.end_s <= s.start_s + 1e-6).map((x) => x.end_s));
+  const nextStart = Math.min(dur, ...live.filter((x) => x.start_s >= s.end_s - 1e-6).map((x) => x.start_s));
+  const minLen = 0.2;
+  t = P.drag.edge === "start" ? clamp(t, prevEnd, s.end_s - minLen) : clamp(t, s.start_s + minLen, nextStart);
+  const onFrame = Math.round(t * fps) / fps; // a clamped edge still lands on a whole frame when one fits
+  if (P.drag.edge === "start" ? onFrame >= prevEnd && onFrame <= s.end_s - minLen : onFrame >= s.start_s + minLen && onFrame <= nextStart) t = onFrame;
+  const orig = baseSeg(d, P.drag.sid);
+  const key = `${P.drag.edge}_s`;
+  if (s._added) d.rv.added[P.drag.sid][key] = Math.round(t * 1000) / 1000; // the reviewer's own step moves in place
+  else {
+    const e2 = entry(d.rv, P.drag.sid);
+    if (Math.abs(t - orig[key]) < 0.5 / fps) delete e2[key]; else e2[key] = Math.round(t * 1000) / 1000;
+    tidy(d.rv, P.drag.sid);
+  }
+  rebuildEffective(d);
+  P.t = t; if (P.video) P.video.currentTime = mediaTime(t); // the picture follows the edge being moved
+  drawTimeline(d); drawOverlay(d);
+}
+function endEdit(d) {
+  if (P.dragSnap && P.dragSnap !== snapshot(d)) { d.undo.push(P.dragSnap); d.redo = []; }
+  P.dragSnap = null;
+  afterChange(d);
+}
+
+function renderReviewBar(d) {
+  const el = $("#rbar"); if (!el) return;
+  const v = d.review?.version || 0;
+  el.innerHTML = `<button class="btn btn-icon btn-plain" id="rvUndo" title="Undo (Ctrl+Z)" aria-label="Undo" ${d.undo.length ? "" : "disabled"}>${ICON.undo}</button>
+    <button class="btn btn-icon btn-plain" id="rvRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" ${d.redo.length ? "" : "disabled"}>${ICON.redo}</button>
+    <div class="menu-wrap"><button class="btn btn-plain" id="rvVer" title="Saved versions" aria-haspopup="menu">${ICON.history}${v ? `v${v}` : "No saves"}</button><div class="menu" id="rvMenu" role="menu" data-state="closed"></div></div>
+    <button class="btn ${d.dirty ? "btn-primary" : ""}" id="rvSave" ${d.dirty ? "" : "disabled"} title="Save the review (Ctrl+S)">${d.dirty ? "Save review" : v ? "Saved" : "No changes"}</button>
+    <span class="rsep"></span>`;
+  $("#rvUndo").onclick = () => undoReview(d);
+  $("#rvRedo").onclick = () => redoReview(d);
+  $("#rvSave").onclick = () => saveReview(d);
+  const btn = $("#rvVer"), menu = $("#rvMenu");
+  btn.onclick = async (e) => {
+    e.stopPropagation();
+    if (menu.dataset.state === "open") { menu.dataset.state = "closed"; return; }
+    let vs = [];
+    try { vs = await api(`/api/clips/${encodeURIComponent(d.id)}/review/versions`); } catch (err) { toast(err.message, "err"); }
+    menu.innerHTML = vs.length ? [...vs].reverse().map((x) => `<a role="menuitem" href="#" data-v="${x.version}">v${x.version} · ${new Date(x.saved * 1000).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}
+      <em>${x.accepted} ✓ · ${x.rejected} ✕ · ${x.edited} edited${x.version === v ? " · current" : ""}</em></a>`).join("") : "<span>No saved versions yet</span>";
+    menu.querySelectorAll("[data-v]").forEach((a) => (a.onclick = async (ev) => {
+      ev.preventDefault(); menu.dataset.state = "closed";
+      if (+a.dataset.v === v) return;
+      if (d.dirty && !confirm("Restoring a version drops your unsaved changes. Continue?")) return;
+      try { applySaved(d, await api(`/api/clips/${encodeURIComponent(d.id)}/review/restore/${a.dataset.v}`, { method: "POST" })); toast(`Restored v${a.dataset.v} as v${d.review.version}`, "ok"); }
+      catch (err) { toast(err.message, "err"); }
+    }));
+    menu.dataset.state = "open";
+  };
+  document.addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.dataset.state = "closed"; }, { once: true });
+}
+function applySaved(d, res) {
+  d.review = res.review; d.hierarchy = res.hierarchy;
+  d.rv = { base: res.review.version, steps: structuredClone(res.review.steps || {}), tasks: structuredClone(res.review.tasks || {}), added: structuredClone(res.review.added || {}) };
+  d.undo = []; d.redo = []; d.dirty = false;
+  rebuildEffective(d); refreshReviewUI(d);
+  refreshClips().then(() => { renderSidebar.sig = null; renderSidebar(); });
+}
+async function saveReview(d) {
+  if (!d.dirty) return;
+  try {
+    const res = await api(`/api/clips/${encodeURIComponent(d.id)}/review`, { method: "POST", body: JSON.stringify({ base_version: d.rv.base, steps: d.rv.steps, tasks: d.rv.tasks, added: d.rv.added || {} }) });
+    applySaved(d, res);
+    toast(`Review saved as version ${res.review.version}`, "ok");
+  } catch (e) { toast(e.message, "err"); }
+}
+addEventListener("beforeunload", (e) => { if (S.clip?.dirty && S.rendered?.startsWith("clip/")) { e.preventDefault(); e.returnValue = ""; } });
+
+// ------------------------------------------------------------------ gold: a person's complete answer, what accuracy is measured against
+function goldBox(d) {
+  const g = d.gold || { steps: null, hands_checked: 0, hands_total: 20 };
+  const machine = d.eff.filter((s) => !s._added), und = machine.filter((s) => !s._decision);
+  const blank = d.eff.filter((s) => !s._rejected && !s.instruction);
+  const v = d.review?.version || 0;
+  let line, btn = "", tag = "";
+  if (g.steps && g.steps.review_version === v && !d.dirty) { tag = '<span class="tag ok">Gold</span>'; line = `${g.steps.n} gold step${g.steps.n === 1 ? "" : "s"}, from review v${v}.`; }
+  else if (und.length) { tag = `<span class="tag mute">${machine.length - und.length} of ${machine.length}</span>`; line = `${und.length} step${und.length === 1 ? "" : "s"} still to accept or reject. Add any step the machine missed with <kbd>N</kbd>.`; btn = '<button class="btn btn-sm" data-gold="next">Next undecided step</button>'; }
+  else if (blank.length) { line = `${blank.length} kept step${blank.length === 1 ? " has" : "s have"} no instruction yet.`; btn = '<button class="btn btn-sm" data-gold="blank">Write it</button>'; }
+  else if (d.dirty) { line = "Every step is decided. Save the review, then mark it as gold."; btn = '<button class="btn btn-sm btn-primary" data-gold="save">Save review</button>'; }
+  else if (g.steps) { tag = '<span class="tag warn">Out of date</span>'; line = `The review changed after gold was made from v${g.steps.review_version}.`; btn = '<button class="btn btn-sm btn-primary" data-gold="freeze">Update gold</button>'; }
+  else { line = "Every step is decided."; btn = '<button class="btn btn-sm btn-primary" data-gold="freeze">Mark steps as gold</button>'; }
+  const hc = g.hands_checked, ht = g.hands_total, hdone = hc >= ht;
+  return `<div class="box gold"><div class="box-h"><span>Gold labels</span><span>what accuracy is measured against</span></div>
+    <div class="row gold-row" style="--inset:52px"><span class="glyph" style="--c:${TYPES.actions.c}">${ICON.actions}</span><span><div class="t">Steps</div><div class="s">${line}</div>${btn}</span>${tag}</div>
+    <div class="row gold-row" style="--inset:52px"><span class="glyph" style="--c:${TYPES.hands.c}">${ICON.hands}</span><span><div class="t">Hands</div>
+      <div class="s">${hdone ? `All ${ht} frames checked.` : hc ? `${hc} of ${ht} frames checked.` : `Check the wrist and fingertips on ${ht} frames spread through the clip.`}</div>
+      <button class="btn btn-sm ${hc && !hdone ? "btn-primary" : ""}" data-gold="hands" ${d.video ? "" : 'disabled title="The source video is not on this machine"'}>${hdone ? "Look again" : hc ? "Continue checking" : "Check hands"}</button></span>
+      ${hdone ? '<span class="tag ok">Gold</span>' : `<span class="tag mute">${hc} of ${ht}</span>`}</div></div>`;
+}
+function wireGold(d, root) {
+  root.querySelectorAll("[data-gold]").forEach((b) => (b.onclick = async () => {
+    const act = b.dataset.gold;
+    if (act === "next" || act === "blank") {
+      const k = d.eff.findIndex((s) => (act === "next" ? !s._added && !s._decision : !s._rejected && !s.instruction));
+      if (k < 0) return;
+      if (act === "blank") return startEditing(d, k);
+      selectTab(d, "actions"); P.sel = k; seek(d.eff[k].start_s + 0.01); P.redrawSteps?.(); drawTimeline(d);
+    } else if (act === "save") saveReview(d);
+    else if (act === "hands") openHandsCheck(d);
+    else if (act === "freeze") {
+      b.disabled = true;
+      try { d.gold = await api(`/api/clips/${encodeURIComponent(d.id)}/gold/steps`, { method: "POST" }); toast(`${d.gold.steps.n} steps are now gold`, "ok"); }
+      catch (e) { toast(e.message, "err"); }
+      if (S.tab === "review") renderTab(d);
+    }
+  }));
+}
+
+// Checking hands: one frame at a time, the wrist and five fingertips per hand, starting where the machine
+// put them. A loupe magnifies the picture under a point while it is dragged, because a few pixels matter.
+const HC_TIP = [[0, 0], [0.62, -0.42], [0.34, -1.0], [0.04, -1.1], [-0.26, -1.0], [-0.52, -0.8]]; // a relaxed hand, wrist at 0,0, thumb towards +x
+async function openHandsCheck(d) {
+  if ($("#hcSheet")) return;
+  P.video?.pause();
+  let data;
+  try { data = await api(`/api/clips/${encodeURIComponent(d.id)}/gold/hands`); } catch (e) { return toast(e.message, "err"); }
+  const F = data.frames, N = F.length;
+  if (!N) return toast("This clip has no usable frames to check.");
+  const prevFocus = document.activeElement, sides = ["left", "right"];
+  const root = document.createElement("div"); root.id = "hcRoot";
+  root.innerHTML = `<div class="scrim" id="hcScrim"></div><div class="sheet hc" id="hcSheet" role="dialog" aria-modal="true" aria-labelledby="hcTitle">
+    <div class="sheet-h"><div><h2 id="hcTitle">Check hands</h2><p id="hcSub"></p></div><button class="btn btn-plain btn-icon" id="hcClose" aria-label="Close">${ICON.x}</button></div>
+    <div class="hc-b"><div class="hc-stage" id="hcStage"><canvas id="hcCv" aria-label="The frame, with the wrist and fingertips of each hand"></canvas></div>
+      <div class="hc-side"><label class="box opt hc-mode"><span><div class="t">Start from the machine's points</div><div class="d">Quicker. Off: place every point yourself without seeing the machine's; that gives the unbiased error.</div></span>
+          <span class="switch"><input type="checkbox" id="hcFromM"><span></span></span></label>
+        <div id="hcHands" class="hc-hands"></div>
+        <div class="box"><div class="box-h"><span>How to check</span></div><ol class="hc-help">
+          <li>Say whether each hand is in view (<kbd>L</kbd>, <kbd>R</kbd>).</li>
+          <li id="hcHow"></li>
+          <li>Double-click a point that is covered or out of frame; it is not scored.</li>
+          <li><kbd>Enter</kbd> saves and moves on · <kbd>←</kbd> <kbd>→</kbd> change frame.</li></ol></div>
+        <div><div class="lbl-h"><span>Frames</span><span id="hcCount"></span></div><div class="hc-strip" id="hcStrip"></div></div></div></div>
+    <div class="sheet-f"><span class="est" id="hcEst"></span><button class="btn" id="hcPrev">${ICON.chevL}Previous</button><button class="btn btn-primary" id="hcSave">Save and next</button></div></div>`;
+  document.body.append(root);
+  requestAnimationFrame(() => requestAnimationFrame(() => { $("#hcScrim")?.classList.add("open"); $("#hcSheet")?.classList.add("open"); }));
+  const cv = $("#hcCv"), ctx = cv.getContext("2d");
+  const st = { pos: Math.max(0, F.findIndex((f) => !f.answer)), cur: null, dirty: false, img: null, drag: null, w: 0, h: 0,
+    scratch: store.get("hcScratch") === "1", fromMachine: true };
+  const imgs = {};
+  const imgFor = (pos) => (imgs[pos] ||= Object.assign(new Image(), { src: `/api/clips/${encodeURIComponent(d.id)}/gold/frames/${F[pos].i}` }));
+  const fromFrame = (f) => Object.fromEntries(sides.map((s) => {
+    const a = f.answer?.[s], m = f.machine[s];
+    if (a) return [s, { visible: a.visible, points: a.points ? a.points.map((p) => [...p]) : null }];
+    if (st.scratch) return [s, { visible: false, points: null }]; // nothing of the machine's shows
+    return [s, { visible: !!m, points: m ? m.map(([x, y]) => [x, y, false]) : null }];
+  }));
+  const pending = () => sides.find((s) => st.cur[s].visible && !st.cur[s].points);
+  const checked = () => F.filter((f) => f.answer).length;
+
+  function layout() {
+    const stage = $("#hcStage"); if (!stage) return;
+    const ar = data.width / data.height, maxH = Math.max(240, stage.clientHeight || innerHeight - 260);
+    let w = stage.clientWidth, h = w / ar;
+    if (h > maxH) { h = maxH; w = h * ar; }
+    const dpr = devicePixelRatio || 1;
+    st.w = Math.round(w); st.h = Math.round(h);
+    cv.style.width = `${st.w}px`; cv.style.height = `${st.h}px`;
+    cv.width = Math.round(st.w * dpr); cv.height = Math.round(st.h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+  function draw(pointer) {
+    const { w, h } = st;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
+    if (st.img?.complete && st.img.naturalWidth) ctx.drawImage(st.img, 0, 0, w, h);
+    else { ctx.fillStyle = "#898781"; ctx.font = `500 13px ${FONT}`; ctx.textAlign = "center"; ctx.fillText("Loading the frame…", w / 2, h / 2); }
+    for (const s of sides) {
+      const hand = st.cur[s]; if (!hand.visible || !hand.points) continue;
+      const pts = hand.points.map(([x, y, hid]) => [x * w, y * h, hid]);
+      ctx.strokeStyle = hexA(COL[s], 0.85); ctx.lineWidth = 1.5;
+      for (let k = 1; k < pts.length; k++) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); ctx.lineTo(pts[k][0], pts[k][1]); ctx.stroke(); }
+      pts.forEach(([x, y, hid], k) => {
+        const on = st.drag && st.drag.side === s && st.drag.k === k;
+        ctx.beginPath(); ctx.arc(x, y, on ? 7 : k === 0 ? 6 : 5, 0, Math.PI * 2);
+        if (hid) { ctx.setLineDash([2, 2]); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]); }
+        else { ctx.fillStyle = COL[s]; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke(); }
+      });
+    }
+    if (st.drag && pointer && st.img?.naturalWidth) { // the loupe, in the corner away from the pointer
+      const R = 62, Z = 3, cx = pointer.x < w / 2 ? w - R - 12 : R + 12, cy = R + 12;
+      const sx = st.img.naturalWidth / w, sy = st.img.naturalHeight / h, half = R / Z;
+      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(st.img, (pointer.x - half) * sx, (pointer.y - half) * sy, 2 * half * sx, 2 * half * sy, cx - R, cy - R, 2 * R, 2 * R);
+      ctx.strokeStyle = COL[st.drag.side]; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cx - 10, cy); ctx.lineTo(cx + 10, cy); ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy + 10); ctx.stroke();
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "rgba(0,0,0,.6)"; roundRect(ctx, cx - 44, cy + R + 6, 88, 20, 6); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.font = `600 11px ${FONT}`; ctx.textAlign = "center"; ctx.fillText(data.points[st.drag.k], cx, cy + R + 20);
+    }
+  }
+  function panels() {
+    $("#hcHands").innerHTML = sides.map((s) => {
+      const hand = st.cur[s];
+      const note = !hand.visible ? "Not in view." : !hand.points ? "Click the wrist in the picture to place this hand's points." : "Drag any point that is off. Double-click one that is covered.";
+      return `<div class="box hc-hand" style="--c:${COL[s]}"><div class="box-h"><span class="hc-name"><span class="dot"></span>${s === "left" ? "Left" : "Right"} hand <kbd>${s === "left" ? "L" : "R"}</kbd></span>
+        ${segHtml(`hcV_${s}`, [["1", "In view"], ["0", "Not in view"]], hand.visible ? "1" : "0", "sm")}</div><p class="hc-note">${note}</p></div>`;
+    }).join("");
+    sides.forEach((s) => segWire($(`#hcV_${s}`), (v) => setVisible(s, v === "1")));
+  }
+  function chrome() {
+    const f = F[st.pos], n = checked();
+    $("#hcSub").textContent = `Frame ${st.pos + 1} of ${N} · ${fmtT(f.t_s)}${f.answer ? " · checked" : ""}`;
+    $("#hcEst").innerHTML = `<b>${n}</b> of ${N} checked`;
+    $("#hcCount").textContent = `${n} of ${N}`;
+    $("#hcStrip").innerHTML = F.map((x, k) => `<button class="hc-dot ${x.answer ? "done" : ""} ${k === st.pos ? "cur" : ""}" data-pos="${k}" aria-label="Frame ${k + 1}${x.answer ? ", checked" : ""}"></button>`).join("");
+    $("#hcStrip").querySelectorAll("[data-pos]").forEach((b) => (b.onclick = () => go(+b.dataset.pos)));
+    $("#hcPrev").disabled = st.pos === 0;
+  }
+  function show(pos) {
+    st.pos = pos; st.cur = fromFrame(F[pos]); st.dirty = false; st.drag = null;
+    st.fromMachine = F[pos].answer ? F[pos].answer.from_machine !== false : !st.scratch;
+    st.img = imgFor(pos);
+    if (!st.img.complete) st.img.onload = () => { if (st.img === imgs[pos]) draw(); };
+    if (pos + 1 < N) imgFor(pos + 1); // the next frame is ready when it is wanted
+    $("#hcHow").textContent = st.fromMachine ? "Drag the wrist and each fingertip onto the hand. They start where the machine put them, so look closely: the loupe magnifies while you drag."
+      : "Click a hand's wrist to place its points, then drag each fingertip onto it. The loupe magnifies while you drag.";
+    panels(); chrome(); layout();
+  }
+  function setVisible(s, vis) {
+    if (st.cur[s].visible === vis) return;
+    st.cur[s].visible = vis; st.dirty = true; panels(); draw();
+  }
+  async function save() {
+    const p = pending();
+    if (p) { toast(`Place the ${p} hand's points, or mark it not in view.`); return false; }
+    const body = { ...Object.fromEntries(sides.map((s) => [s, { visible: st.cur[s].visible, points: st.cur[s].visible ? st.cur[s].points : null }])), from_machine: st.fromMachine };
+    try {
+      const res = await api(`/api/clips/${encodeURIComponent(d.id)}/gold/hands/${F[st.pos].i}`, { method: "POST", body: JSON.stringify(body) });
+      F[st.pos].answer = res.answer; st.dirty = false;
+      d.gold = { ...(d.gold || {}), steps: res.steps, hands_checked: res.hands_checked, hands_total: res.hands_total };
+      return true;
+    } catch (e) { toast(e.message, "err"); return false; }
+  }
+  async function go(pos) {
+    if (pos < 0 || pos >= N || pos === st.pos) return;
+    if (st.dirty && !(await save())) return; // moving away keeps what was changed
+    show(pos);
+  }
+  async function saveNext() {
+    if (!(await save())) return;
+    const next = F.findIndex((f, k) => k > st.pos && !f.answer), wrap = F.findIndex((f) => !f.answer);
+    if (next >= 0) show(next);
+    else if (wrap >= 0) show(wrap);
+    else { chrome(); toast(`All ${N} frames checked: the hands are gold for this clip`, "ok"); if (st.pos + 1 < N) show(st.pos + 1); }
+  }
+  const at = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const hit = (q) => {
+    let best = null;
+    for (const s of sides) {
+      const hand = st.cur[s]; if (!hand.visible || !hand.points) continue;
+      hand.points.forEach(([x, y], k) => { const dd = Math.hypot(x * st.w - q.x, y * st.h - q.y); if (dd <= 12 && (!best || dd < best.dd)) best = { side: s, k, dd }; });
+    }
+    return best;
+  };
+  cv.onpointerdown = (e) => {
+    const q = at(e), b = hit(q);
+    if (b) { st.drag = b; try { cv.setPointerCapture(e.pointerId); } catch (_) {} draw(q); return; }
+    const s = pending(); if (!s) return;
+    const L = 0.13 * st.h, sx = s === "left" ? 1 : -1;
+    st.cur[s].points = HC_TIP.map(([dx, dy]) => [clamp((q.x + dx * sx * L) / st.w, 0, 1), clamp((q.y + dy * L) / st.h, 0, 1), false]);
+    st.dirty = true; panels(); draw();
+  };
+  cv.onpointermove = (e) => {
+    const q = at(e);
+    if (st.drag) {
+      const p = st.cur[st.drag.side].points[st.drag.k];
+      p[0] = clamp(q.x / st.w, 0, 1); p[1] = clamp(q.y / st.h, 0, 1); st.dirty = true; draw(q); return;
+    }
+    cv.style.cursor = hit(q) ? "grab" : pending() ? "crosshair" : "default";
+  };
+  cv.onpointerup = cv.onpointercancel = () => { if (st.drag) { st.drag = null; draw(); } };
+  cv.ondblclick = (e) => { const b = hit(at(e)); if (!b) return; const p = st.cur[b.side].points[b.k]; p[2] = !p[2]; st.dirty = true; draw(); };
+  const onKey = (e) => {
+    if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+    const key = e.key.toLowerCase(); let used = true;
+    if (e.key === "Escape") close();
+    else if (e.key === "Enter") saveNext();
+    else if (e.key === "ArrowLeft") go(st.pos - 1);
+    else if (e.key === "ArrowRight") go(st.pos + 1);
+    else if (key === "l" || key === "r") setVisible(key === "l" ? "left" : "right", !st.cur[key === "l" ? "left" : "right"].visible);
+    else used = false;
+    if (used) { e.preventDefault(); e.stopPropagation(); }
+  };
+  async function close() {
+    if (st.dirty && !confirm("Leave without saving this frame?")) return;
+    removeEventListener("keydown", onKey, true); removeEventListener("resize", layout); removeEventListener("hashchange", close);
+    const sh = $("#hcSheet"); sh?.classList.add("closing"); sh?.classList.remove("open"); $("#hcScrim")?.classList.remove("open");
+    setTimeout(() => root.remove(), 240);
+    if (prevFocus && document.contains(prevFocus)) prevFocus.focus({ preventScroll: true });
+    if (S.clip === d && S.tab === "review") renderTab(d);
+  }
+  addEventListener("keydown", onKey, true); addEventListener("resize", layout); addEventListener("hashchange", close);
+  $("#hcClose").onclick = close; $("#hcScrim").onclick = close;
+  $("#hcPrev").onclick = () => go(st.pos - 1);
+  $("#hcFromM").checked = !st.scratch;
+  $("#hcFromM").onchange = (e) => {
+    st.scratch = !e.target.checked; store.set("hcScratch", st.scratch ? "1" : "0");
+    if (!F[st.pos].answer && !st.dirty) show(st.pos); // an unanswered frame starts again the new way
+  };
+  $("#hcSave").onclick = saveNext;
+  show(st.pos);
+  $("#hcSave").focus({ preventScroll: true });
+}
+
+// ------------------------------------------------------------------ accuracy (Dataset page)
+function accuracySection(a) {
+  const head = `<div class="sec-h"><h2>Accuracy</h2><span class="sub">${a?.clips ? `the machine's own output, measured on ${a.clips} gold clip${a.clips === 1 ? "" : "s"}` : "measured against gold labels made by a person"}</span></div>`;
+  if (!a || !a.clips) return head + `<div class="list">${emptyState("No gold labels yet", "Open a clip and use Gold labels in its Review tab: accept or reject every step, add any the machine missed, then mark it as gold, and check the hands on 20 frames. The machine is scored against them here.")}</div>`;
+  const st = a.steps, h = a.hands, w = (k, v, n, c = "") => `<div class="widget"><span class="k">${k}</span><span class="v" ${c ? `style="color:${c}"` : ""}>${v}</span><span class="n">${n}</span></div>`;
+  const b3 = st?.["boundary_0.3s"], lb = st?.labels;
+  return head + `<div class="widgets">
+    ${st ? w("Steps matched", pct(st.segment.f1), `F1 at tIoU 0.75 · ${st.segment.tp} of ${st.segment.gold} gold steps`)
+      + w("Step edges within 0.3 s", pct(b3.recall), `${b3.tp} of ${b3.gold} gold edges`)
+      + w("Words kept", pct(lb.label_kept_rate), `of ${lb.kept} machine steps people kept`)
+      + w("Steps missed", pct(lb.missed_rate), `${lb.added} added by people · ${lb.rejected} of ${lb.machine_steps} rejected`) : ""}
+    ${h ? w("Hands found", pct(h.found), `${h.hands_in_view} hands in view on ${h.frames_checked} frames${h.false_hands != null ? ` · ${pct(h.false_hands)} false` : ""}`)
+      + (h.point_error_px_from_scratch.points ? w("Point error, from scratch", `${h.point_error_px_from_scratch.median}<small> px</small>`, `median · 90% under ${h.point_error_px_from_scratch.p90} px · ${h.point_error_px_from_scratch.frames} frames placed without the machine's points`) : "")
+      + w(h.point_error_px_from_scratch.points ? "Point error, all frames" : "Point error", h.point_error_px.median != null ? `${h.point_error_px.median}<small> px</small>` : "–", h.point_error_px.median != null ? `median · 90% under ${h.point_error_px.p90} px · ${pct(h.within_20pct_of_hand)} within 20% of the hand${h.point_error_px_from_scratch.points ? "" : " · leans to the machine: check some frames from scratch"}` : "no hand found by both") : ""}
+    </div><p class="l3 acc-note">${esc(a.note)} From the command line: <span class="mono">egoannot eval output</span>.</p>`;
+}
+
+// ------------------------------------------------------------------ recording health
+const healthBox = (h, title = "Recording check") => !h ? "" : `<div class="box"><div class="box-h"><span>${title}</span>${h.ok ? '<span class="tag ok">Healthy</span>' : '<span class="tag warn">Look</span>'}</div>
+  <div class="checks health">${h.checks.map((c) => `<div class="check ${c.status === "ok" ? "pass" : c.status === "bad" ? "fail" : "warn"}"><span class="dot"></span><span><span>${esc(c.name)}</span><div class="d">${esc(c.detail)}</div></span></div>`).join("")}</div></div>`;
 
 // ------------------------------------------------------------------ charts
 function drawCharts(d) {

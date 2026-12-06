@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from ..schema import SIDES, EpisodeAnnotation
+from ..review import apply_review, hierarchy, is_ready, load_review, restore_version, review_versions, save_review
 from .jobs import JobRunner
 
 STATIC = Path(__file__).parent / "static"
@@ -25,6 +26,7 @@ SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}$")
 CLIP_FILES = {"annotation.json": "application/json", "trajectory.txt": "text/plain", "map.ply": "application/octet-stream",
               "annotated.mp4": "video/mp4"}
 DATASET_FILES = {"summary.json", "review_queue.jsonl", "actions.csv", "frames.csv", "unusable.csv", "actions.parquet",
+                 "episodes.parquet", "episodes.csv", "atomic_actions.parquet", "atomic_actions.csv",
                  "frames.parquet", "hands.parquet", "scene.parquet", "unusable.parquet"}
 
 LAYERS = [  # the annotation types Robo Phi offers, in the order the studio shows them
@@ -65,6 +67,19 @@ def label_note(notes: list[str], start_s: float, end_s: float) -> str:
     return "Not labelled."
 
 
+class ReviewSave(BaseModel):
+    base_version: int
+    steps: dict = {}
+    tasks: dict = {}
+    added: dict = {}
+
+
+class HandAnswer(BaseModel):
+    left: dict
+    right: dict
+    from_machine: bool = True
+
+
 class JobRequest(BaseModel):
     kind: str = "annotate"           # annotate | slam | render
     source: str = ""                 # annotate: a path under samples/ or uploads/
@@ -73,6 +88,7 @@ class JobRequest(BaseModel):
     slam: bool = False
     max_seconds: float = 0.0         # 0 = whole video
     task: str = ""
+    include_all: bool = False        # lerobot: every episode, not only the ready ones
 
 
 def create_app(root: Path) -> FastAPI:
@@ -87,6 +103,9 @@ def create_app(root: Path) -> FastAPI:
     lock = threading.Lock()
     probe_cache: dict[str, dict] = {}
     thumb_cache: dict[str, bytes] = {}
+    health_cache: dict[str, dict] = {}
+    face_det: list = []
+    face_lock = threading.Lock()
 
     # ---------------------------------------------------------------- helpers
     def clip_dir(cid: str) -> Path:
@@ -135,6 +154,13 @@ def create_app(root: Path) -> FastAPI:
             cap.release()
             if not ok:
                 raise HTTPException(404, "Could not read a frame from this video")
+            with face_lock:
+                if not face_det:
+                    from ..privacy import FaceDetector
+                    face_det.append(FaceDetector())
+                boxes = face_det[0].detect(frame)[0]
+            from ..privacy import blur
+            frame = blur(frame, boxes)
             h, w = frame.shape[:2]
             frame = cv2.resize(frame, (480, max(1, round(480 * h / w))), interpolation=cv2.INTER_AREA)
             thumb_cache[key] = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 82])[1].tobytes()
@@ -160,18 +186,28 @@ def create_app(root: Path) -> FastAPI:
                         "size_mb": round(vid.stat().st_size / 1e6, 1), "annotated": (out / cid / "annotation.json").exists(), **info})
         return res
 
+    def gold_summary(d: Path) -> dict:
+        from ..gold import N_FRAMES, load_gold
+        g = load_gold(d)
+        st = g["steps"]
+        return {"steps": {"review_version": st["review_version"], "made": st["made"], "n": len(st["items"])} if st else None,
+                "hands_checked": len(g["hands"]), "hands_total": len(g["frames"] or []) or N_FRAMES}
+
     def clip_summary(cid: str) -> dict:
         a = load_ann(cid)
         s = a.stats
         d = clip_dir(cid)
         job = runner.active_for(cid)
+        rv = load_review(d)
+        segs = apply_review(a, rv)  # counts follow the reviewed steps
+        ready = sum(is_ready(x) for x in segs)
         return {
             "id": cid, "duration_s": a.meta.duration_s, "task": a.scene.task, "environment": a.scene.environment,
-            "steps": len(a.segments), "accepted": s.get("auto_accepted", 0), "review": s.get("needs_review", 0),
+            "steps": len(segs), "accepted": ready, "review": len(segs) - ready, "reviewed": bool(rv["version"]),
             "hands": s.get("hand_visible_frac", {}), "slam": (s.get("slam") or {}).get("tracked_frac"),
             "usd": s.get("usd"), "labelled": s.get("labelled", 0), "updated": (d / "annotation.json").stat().st_mtime,
             "annotated_video": (d / "annotated.mp4").exists(), "job": runner.view(job) if job else None,
-            "video": video_path(a) is not None,
+            "video": video_path(a) is not None, "gold": gold_summary(d),
         }
 
     # ---------------------------------------------------------------- page and status
@@ -216,7 +252,7 @@ def create_app(root: Path) -> FastAPI:
 
     @app.get("/api/clips/{cid}")
     def clip(cid: str):
-        from ..video import frame_times
+        from ..video import frame_times, health_from_pts
         a = load_ann(cid)
         d = clip_dir(cid)
         vid = video_path(a)
@@ -227,6 +263,7 @@ def create_app(root: Path) -> FastAPI:
             meta = a.meta.model_copy(update={"path": str(vid)})
             ft = frame_times(meta, d)
             pts = None if ft is None else np.round(ft, 4).tolist()
+        rv = load_review(d)
         segs = [s.model_dump() for s in a.segments]
         for s in segs:
             if not s["instruction"]:
@@ -238,6 +275,9 @@ def create_app(root: Path) -> FastAPI:
             "hand_backend": a.hand_backend, "pipeline_version": a.pipeline_version,
             "files": {name: (d / name).exists() for name in CLIP_FILES},
             "has_slam": (d / "slam.npz").exists(), "video": bool(vid), "job": runner.view(job) if job else None,
+            "has_faces": (d / "faces.npz").exists(), "review": rv, "hierarchy": hierarchy(a, apply_review(a, rv), rv),
+            "health": health_from_pts(np.asarray(pts), a.meta.fps, a.meta.n_frames) if pts else None,
+            "gold": gold_summary(d),
         }
 
     @app.get("/api/clips/{cid}/tracks")
@@ -294,6 +334,125 @@ def create_app(root: Path) -> FastAPI:
                              "segment": res["segment"].astype(int).tolist(), "position": r(pos), "forward": r(fwd),
                              "points": np.round(P, 4).tolist(), "colors": C.astype(int).tolist(), "point_segment": G.astype(int).tolist(),
                              "stats": res["stats"]})
+
+    @app.post("/api/clips/{cid}/review")
+    def review_save(cid: str, body: ReviewSave):
+        """Save the reviewer's decisions as a new version; refused if someone saved in between."""
+        a, d = load_ann(cid), clip_dir(cid)
+        with lock:
+            try:
+                rv = save_review(d, a, {"steps": body.steps, "tasks": body.tasks, "added": body.added}, body.base_version)
+            except ValueError as e:
+                raise HTTPException(409, str(e))
+        return {"review": rv, "hierarchy": hierarchy(a, apply_review(a, rv), rv)}
+
+    @app.get("/api/clips/{cid}/review/versions")
+    def review_list(cid: str):
+        return review_versions(clip_dir(cid))
+
+    @app.post("/api/clips/{cid}/review/restore/{version}")
+    def review_restore(cid: str, version: int):
+        a, d = load_ann(cid), clip_dir(cid)
+        with lock:
+            try:
+                rv = restore_version(d, a, version)
+            except FileNotFoundError as e:
+                raise HTTPException(404, str(e))
+        return {"review": rv, "hierarchy": hierarchy(a, apply_review(a, rv), rv)}
+
+    # ---------------------------------------------------------------- gold: what accuracy is measured against
+    @app.post("/api/clips/{cid}/gold/steps")
+    def gold_steps(cid: str):
+        """Freeze the saved review as the clip's gold steps (refused while it is incomplete)."""
+        from ..gold import freeze_steps
+        a, d = load_ann(cid), clip_dir(cid)
+        with lock:
+            try:
+                freeze_steps(d, a, load_review(d))
+            except ValueError as e:
+                raise HTTPException(400, f"Not ready to be gold: {e}")
+        return gold_summary(d)
+
+    @app.get("/api/clips/{cid}/gold/hands")
+    def gold_hands(cid: str):
+        """The spot-check frames with the machine's wrist and fingertips and any answers saved so far."""
+        from ..gold import POINT_NAMES, hand_frames, load_gold, machine_points
+        from ..pipeline import load_perception
+        a, d = load_ann(cid), clip_dir(cid)
+        if not (d / "perception.npz").exists():
+            raise HTTPException(404, "This clip has no hand tracks")
+        tracks = load_perception(d / "perception.npz")[0]
+        with lock:
+            frames = hand_frames(d, a, tracks.t)
+        answers = load_gold(d)["hands"]
+        return {"points": POINT_NAMES, "width": a.meta.width, "height": a.meta.height,
+                "frames": [{**f, "machine": machine_points(tracks, f["t_s"]), "answer": answers.get(str(f["i"]))} for f in frames]}
+
+    @app.get("/api/clips/{cid}/gold/frames/{i}")
+    def gold_frame(cid: str, i: int):
+        """One spot-check frame, exactly the analysed frame, faces blurred, 1280 px wide."""
+        import cv2
+        from ..gold import load_gold
+        from ..privacy import blur, load_faces
+        from ..video import iter_frames_at
+        a, d = load_ann(cid), clip_dir(cid)
+        f = next((x for x in load_gold(d)["frames"] or [] if x["i"] == i), None)
+        vid = video_path(a)
+        if f is None or vid is None:
+            raise HTTPException(404, "No such frame, or the video is not on this machine")
+        meta = a.meta.model_copy(update={"path": str(vid)})
+        got = next(iter_frames_at(meta, [f["frame"]], min(1280, a.meta.width)), None)
+        if got is None:
+            raise HTTPException(404, "Could not read that frame")
+        frame = got[1]
+        faces = load_faces(d)
+        if faces is not None:
+            frame = blur(frame, faces.boxes_at(f["t_s"]))
+        return Response(cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 90])[1].tobytes(), media_type="image/jpeg",
+                        headers={"Cache-Control": "max-age=3600"})
+
+    @app.post("/api/clips/{cid}/gold/hands/{i}")
+    def gold_hand_save(cid: str, i: int, body: HandAnswer):
+        from ..gold import save_hand_answer
+        d = clip_dir(cid)
+        with lock:
+            try:
+                ans = save_hand_answer(d, i, {"left": body.left, "right": body.right, "from_machine": body.from_machine})
+            except KeyError as e:
+                raise HTTPException(404, str(e))
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+        return {"answer": ans, **gold_summary(d)}
+
+    @app.get("/api/accuracy")
+    def accuracy():
+        """The machine scored against every clip's gold."""
+        from ..gold import evaluate_gold
+        return evaluate_gold(out)
+
+    @app.get("/api/clips/{cid}/faces")
+    def faces(cid: str):
+        """The faces to blur, sampled through the clip: the page blurs them as the video plays."""
+        from ..privacy import load_faces
+        tr = load_faces(clip_dir(cid))
+        if tr is None:
+            raise HTTPException(404, "Faces have not been found for this clip yet")
+        return {"kind": tr.kind, "hold": tr.hold, "t": np.round(tr.t, 3).tolist(), "frame": tr.det_frame.tolist(),
+                "boxes": np.round(tr.boxes, 4).tolist()}
+
+    @app.get("/api/sources/{sid}/health")
+    def source_health(sid: str):
+        """Is the recording healthy before anything is spent on it: frame gaps, real frame rate, length."""
+        from ..video import recording_health
+        s = next((x for x in sources() if x["id"] == sid), None)
+        if s is None:
+            raise HTTPException(404, f"No video called {sid!r}")
+        src = root / s["source"]
+        vid = src if src.is_file() else src / s["file"]
+        key = f"{vid}:{vid.stat().st_size}"
+        if key not in health_cache:
+            health_cache[key] = recording_health(vid)
+        return health_cache[key]
 
     @app.get("/api/clips/{cid}/thumb")
     def clip_thumb(cid: str):
@@ -357,7 +516,9 @@ def create_app(root: Path) -> FastAPI:
         dest = out / "annotations"
         summary = json.loads((dest / "summary.json").read_text(encoding="utf-8")) if (dest / "summary.json").exists() else None
         files = [{"name": n, "size_kb": round((dest / n).stat().st_size / 1e3, 1)} for n in sorted(DATASET_FILES) if (dest / n).exists()]
-        return {"summary": summary, "files": files}
+        robot = [{"name": p.relative_to(dest).as_posix(), "size_kb": round(p.stat().st_size / 1e3, 1)}
+                 for p in [*sorted((dest / "lerobot").glob("*.zip")), *sorted((dest / "mcap").glob("*.mcap"))]]
+        return {"summary": summary, "files": files, "robot": robot}
 
     @app.post("/api/dataset/export")
     def export():
@@ -365,12 +526,13 @@ def create_app(root: Path) -> FastAPI:
         with lock:
             return {"summary": export_dataset(out, csv=True)}
 
-    @app.get("/api/dataset/files/{name}")
+    @app.get("/api/dataset/files/{name:path}")
     def dataset_file(name: str):
-        p = out / "annotations" / name
-        if name not in DATASET_FILES or not p.exists():
+        p = (out / "annotations" / name).resolve()
+        robot = re.fullmatch(r"(lerobot/[A-Za-z0-9_.-]+\.zip|mcap/[A-Za-z0-9_.-]+\.mcap)", name) is not None
+        if (name not in DATASET_FILES and not robot) or not p.is_file() or (out / "annotations").resolve() not in p.parents:
             raise HTTPException(404, "No such table")
-        return FileResponse(p, filename=name)
+        return FileResponse(p, filename=p.name)
 
     # ---------------------------------------------------------------- jobs
     @app.get("/api/jobs")
@@ -406,18 +568,33 @@ def create_app(root: Path) -> FastAPI:
                 args += ["--task", req.task.strip()[:200]]
             title = f"Annotate {src['id']}"
             j = runner.submit("annotate", title, src["id"], args)
-        elif req.kind in ("slam", "render"):
+        elif req.kind in ("lerobot", "mcap"):
+            if any(j.kind == req.kind and j.status in ("queued", "running") for j in runner.jobs.values()):
+                raise HTTPException(409, "That export is already queued or running")
+            if req.kind == "lerobot":
+                args, title = ["lerobot", "output", "--include", "all" if req.include_all else "ready"], "Export LeRobot dataset"
+            else:
+                args, title = ["mcap", "output", *(["--clip", req.clip] if req.clip else [])], f"Export MCAP{': ' + req.clip if req.clip else ''}"
+            j = runner.submit(req.kind, title, req.clip or "", args)
+        elif req.kind in ("slam", "render", "faces"):
             clip_dir(req.clip)
             if runner.active_for(req.clip):
                 raise HTTPException(409, f"{req.clip} already has a job queued or running")
             if req.kind == "slam":
                 args, title = ["slam", "output", "--clip", req.clip, *cfg], f"Map the scene: {req.clip}"
+            elif req.kind == "faces":
+                args, title = ["faces", "output", "--clip", req.clip], f"Find faces to blur: {req.clip}"
             else:
                 args, title = ["render", "output", "--clip", req.clip], f"Render video: {req.clip}"
             j = runner.submit(req.kind, title, req.clip, args)
         else:
             raise HTTPException(400, "Unknown job kind")
         return runner.view(j)
+
+    # the stereo pipeline: its own routes (/api/stereo), job queue, watcher and output folder
+    from ..stereo.api import make_router as stereo_router
+    app.state.stereo = stereo_router(root)
+    app.include_router(app.state.stereo)
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

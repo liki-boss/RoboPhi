@@ -14,6 +14,8 @@ docs/
 samples/
 output/
 output_baseline/
+samples_stereo/
+output_stereo/
 models/
 graphify-out/
 .graphifyignore

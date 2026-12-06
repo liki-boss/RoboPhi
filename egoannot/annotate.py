@@ -289,6 +289,7 @@ def ground_segment(runner: VLMRunner, model: str, meta: ClipMeta, seg: Segment, 
     """
     import cv2
 
+    from .privacy import blur_outgoing
     from .schema import FrameGrounding
     from .video import frames_at
 
@@ -297,7 +298,7 @@ def ground_segment(runner: VLMRunner, model: str, meta: ClipMeta, seg: Segment, 
     times = [t for t in times if t in frames]
     images = []
     for t in times:
-        ok, buf = cv2.imencode(".jpg", frames[t], [cv2.IMWRITE_JPEG_QUALITY, 85])
+        ok, buf = cv2.imencode(".jpg", blur_outgoing(meta, t, frames[t]), [cv2.IMWRITE_JPEG_QUALITY, 85])
         if ok:
             images.append(buf.tobytes())
     if not images or len(images) != len(times):

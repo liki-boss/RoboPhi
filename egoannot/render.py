@@ -195,6 +195,8 @@ def render_clip(out_dir: str | Path, clip_id: str, dest: str | Path | None = Non
     every = max(1, int(every))
     from .slam import load_slam
     slam = load_slam(clip_dir)
+    from .privacy import blur, find_faces
+    faces = find_faces(meta, clip_dir, progress=progress)  # cached: found once per clip
     vw = _writer(dest, meta.fps / every, (width, vh + PANEL_H), codec)
     k = 0  # index of the first segment that has not ended yet
     try:
@@ -203,6 +205,7 @@ def render_clip(out_dir: str | Path, clip_id: str, dest: str | Path | None = Non
             if progress is not None:
                 progress("Rendering the annotated video", n_done, total)
             t = idx / meta.fps
+            frame = blur(frame, faces.boxes_at(t))
             while k < len(ann.segments) and idx >= ann.segments[k].end_frame:
                 k += 1
             cur = k if k < len(ann.segments) and ann.segments[k].start_frame <= idx else -1

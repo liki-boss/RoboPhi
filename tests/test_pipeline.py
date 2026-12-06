@@ -5,6 +5,9 @@ unusable footage is never labelled, and a re-run costs nothing.
 from __future__ import annotations
 
 import json
+from pathlib import Path
+
+import cv2
 
 import numpy as np
 import pandas as pd
@@ -913,10 +916,10 @@ def test_studio_serves_thumbnails_for_clips_and_sources(studio):
 def test_studio_job_lists_only_the_stages_it_will_run():
     from egoannot.studio.jobs import Job, JobRunner
     run = lambda *a: Job(id="x", kind="annotate", title="", clip="c", args=["run", "samples/c", *a])  # noqa: E731
-    assert JobRunner.stages(run("--provider", "none", "--no-slam")) == ["Tracking hands", "Cutting steps"]
+    assert JobRunner.stages(run("--provider", "none", "--no-slam")) == ["Tracking hands", "Finding faces to blur", "Cutting steps"]
     assert JobRunner.stages(run("--provider", "gemini", "--slam")) == [
-        "Tracking hands", "Describing the scene", "Labelling steps", "Checking flagged steps", "Mapping the scene (SLAM)"]
-    assert JobRunner.stages(Job(id="y", kind="render", title="", clip="c", args=[])) == ["Rendering the annotated video"]
+        "Tracking hands", "Finding faces to blur", "Describing the scene", "Labelling steps", "Checking flagged steps", "Mapping the scene (SLAM)"]
+    assert JobRunner.stages(Job(id="y", kind="render", title="", clip="c", args=[])) == ["Finding faces to blur", "Rendering the annotated video"]
 
 
 def test_studio_upload_becomes_a_runnable_source(studio, video):
@@ -967,3 +970,183 @@ def test_progress_updates_never_stop_a_run_when_the_file_is_locked(tmp_path, mon
     monkeypatch.undo()
     pf("Tracking hands", 3, 10)
     assert '"done": 3' in (tmp_path / "p.json").read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------- phase 1: privacy, health, review, robot exports
+def test_faces_are_blurred_held_between_samples_and_never_taken_from_the_wearers_hands():
+    from egoannot.privacy import FaceTrack, _off_hands, blur
+    img = np.full((100, 200, 3), 0, np.uint8)
+    img[:, ::2] = 255  # a fine pattern a blur must destroy
+    out = blur(img, np.array([[0.4, 0.4, 0.6, 0.6]]))
+    face, outside = out[40:60, 80:120], out[:, :40]
+    assert face.std() < img[40:60, 80:120].std() / 3, "the face region is blurred"
+    assert np.array_equal(outside, img[:, :40]), "the rest of the frame is untouched"
+    tr = FaceTrack(np.array([0.0, 0.1, 0.2]), np.array([1]), np.array([[0.1, 0.1, 0.2, 0.2]]), np.array([0.9]), "yunet")
+    assert len(tr.boxes_at(0.05)) == 1 and len(tr.boxes_at(0.3)) == 1 and len(tr.boxes_at(0.6)) == 0
+
+    class Tracks:  # a right hand around x 0.4-0.5, y 0.6-0.7
+        t = np.array([0.0])
+        kp = {"left": np.full((1, 21, 2), np.nan), "right": np.linspace([0.4, 0.6], [0.5, 0.7], 21)[None]}
+    boxes = np.array([[0.42, 0.62, 0.48, 0.68], [0.05, 0.05, 0.1, 0.1]])  # one on the hand, one a bystander
+    kept, _ = _off_hands(boxes, np.array([0.9, 0.9]), Tracks, 0.0)
+    assert kept.tolist() == [[0.05, 0.05, 0.1, 0.1]]
+
+
+def test_recording_health_flags_gaps_the_real_frame_rate_and_partial_downloads():
+    from egoannot.video import health_from_pts
+    steady = np.arange(300) / 30.0
+    h = health_from_pts(steady, 30.0, 300)
+    assert h["ok"] and [c["status"] for c in h["checks"]] == ["ok", "ok", "ok"]
+    gappy = np.concatenate([np.arange(100) / 30.0, 100 / 30.0 + 30.0 + np.arange(200) / 30.0])
+    h = health_from_pts(gappy, 300 / (300 / 30.0 + 30.0), 1000)
+    by = {c["name"]: c for c in h["checks"]}
+    assert by["Frame timing"]["status"] == "bad" and "30.0 s" in by["Frame timing"]["detail"]
+    assert by["Frame rate"]["status"] == "warn" and "30.00 fps" in by["Frame rate"]["detail"]
+    assert by["Length"]["status"] == "warn" and "partial download" in by["Length"]["detail"]
+    assert health_from_pts(np.array([]), 30.0, 0)["ok"] is False
+
+
+def test_review_is_versioned_applied_everywhere_and_groups_episodes(studio):
+    from egoannot.export import export_dataset
+    from egoannot.review import apply_review, hierarchy, load_review
+    from egoannot.schema import EpisodeAnnotation
+    client, root = studio
+    d = client.get("/api/clips/clip_a").json()
+    assert d["review"]["version"] == 0 and len(d["hierarchy"]["episodes"]) >= 1
+    s1, s2 = d["segments"]
+    body = {"base_version": 0, "steps": {s1["segment_id"]: {"decision": "rejected"},
+                                          s2["segment_id"]: {"decision": "accepted", "instruction": "fixed words", "start_s": s2["start_s"] + 0.2},
+                                          "nope": {"decision": "accepted"}}, "tasks": {"e0": "my task"}}
+    r = client.post("/api/clips/clip_a/review", json=body)
+    assert r.status_code == 200 and r.json()["review"]["version"] == 1
+    assert "nope" not in r.json()["review"]["steps"], "entries for steps that do not exist are dropped"
+    assert client.post("/api/clips/clip_a/review", json={**body, "base_version": 0}).status_code == 409, "a stale save is refused"
+    summary = client.get("/api/clips").json()[0]
+    assert summary["steps"] == 1 and summary["accepted"] == 1 and summary["reviewed"]
+    a = EpisodeAnnotation.model_validate_json((root / "output/clip_a/annotation.json").read_text(encoding="utf-8"))
+    segs = apply_review(a, load_review(root / "output/clip_a"))
+    assert [s.instruction for s in segs] == ["fixed words"] and segs[0].boundary_source == "human" and not segs[0].needs_review
+    assert segs[0].start_s == pytest.approx(s2["start_s"] + 0.2) and segs[0].start_frame == round(segs[0].start_s * a.meta.fps)
+    assert a.segments[0].instruction == s1["instruction"], "the machine's annotation is never changed"
+    h = hierarchy(a, segs, load_review(root / "output/clip_a"))
+    assert h["episodes"][0]["task"] == "my task" and h["episodes"][0]["status"] == "ready"
+    summary = export_dataset(root / "output", csv=True)
+    acts = pd.read_parquet(root / "output/annotations/actions.parquet")
+    assert acts["segment_id"].tolist() == [s2["segment_id"]] and bool(acts["human_reviewed"][0]) and bool(acts["human_edited"][0])
+    eps = pd.read_parquet(root / "output/annotations/episodes.parquet")
+    assert eps["task"].tolist()[0] == "my task" and summary["human_review"] == {"reviewed_clips": 1, "accepted": 1, "rejected": 1, "edited": 1}
+    assert (root / "output/annotations/atomic_actions.csv").exists()
+    vs = client.get("/api/clips/clip_a/review/versions").json()
+    assert [v["version"] for v in vs] == [1] and vs[0]["rejected"] == 1
+    back = client.post("/api/clips/clip_a/review/restore/1").json()
+    assert back["review"]["version"] == 2 and back["review"]["steps"] == r.json()["review"]["steps"]
+
+
+def test_lerobot_and_mcap_exports_are_readable_and_follow_the_review(studio):
+    import json as _json
+    from mcap.reader import make_reader
+    from egoannot.robotdata import STATE_NAMES, export_lerobot, export_mcap
+    client, root = studio
+    res = export_lerobot(root / "output", include="all")
+    lr = Path(res["path"])
+    info = _json.loads((lr / "meta/info.json").read_text(encoding="utf-8"))
+    assert info["codebase_version"] == "v2.1" and info["total_episodes"] == res["episodes"] >= 1
+    df = pd.read_parquet(lr / "data/chunk-000/episode_000000.parquet")
+    assert len(df["observation.state"][0]) == len(STATE_NAMES) == info["features"]["observation.state"]["shape"][0]
+    assert df["frame_index"].tolist() == list(range(len(df))) and np.allclose(df["action"][0], df["observation.state"][1])
+    cap = cv2.VideoCapture(str(lr / "videos/chunk-000/observation.images.head/episode_000000.mp4"))
+    assert int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) == len(df), "one video frame per data row"
+    cap.release()
+    tasks = [_json.loads(x) for x in (lr / "meta/tasks.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert tasks and Path(res["zip"]).exists()
+    path = export_mcap(root / "output", "clip_a")
+    with path.open("rb") as f:
+        topics = {ch.topic for _, ch, _ in make_reader(f).iter_messages()}
+    assert {"/robophi/hands", "/robophi/step", "/robophi/event", "/robophi/episode", "/camera/head/compressed"} <= topics
+    ds = client.get("/api/dataset").json()
+    names = [f["name"] for f in ds["robot"]]
+    assert "mcap/clip_a.mcap" in names and any(n.startswith("lerobot/") for n in names)
+    assert client.get("/api/dataset/files/mcap/clip_a.mcap").status_code == 200
+    assert client.get("/api/dataset/files/mcap/..%2F..%2Fclip_a%2Fannotation.json").status_code == 404
+
+
+def test_studio_serves_faces_health_and_blurred_thumbnails(studio):
+    client, root = studio
+    d = client.get("/api/clips/clip_a").json()
+    assert d["has_faces"] and d["health"]["ok"]
+    f = client.get("/api/clips/clip_a/faces").json()
+    assert f["kind"] in ("yunet", "haar") and len(f["t"]) > 0
+    h = client.get("/api/sources/clip_a/health").json()
+    assert [c["name"] for c in h["checks"]] == ["Frame timing", "Frame rate", "Length"]
+    assert client.get("/api/clips/clip_a/thumb").headers["content-type"] == "image/jpeg"
+    job = client.post("/api/jobs", json={"kind": "faces", "clip": "clip_a"}).json()
+    assert job["stages"] == ["Finding faces to blur"]
+    client.post(f"/api/jobs/{job['id']}/cancel")
+
+
+# ---------------------------------------------------------------- gold labels and accuracy
+def test_gold_steps_need_a_complete_review_and_score_the_machine_not_the_review(studio):
+    from egoannot.gold import evaluate_gold, load_gold
+    from egoannot.review import apply_review, load_review
+    from egoannot.schema import EpisodeAnnotation
+    client, root = studio
+    d = client.get("/api/clips/clip_a").json()
+    s1, s2 = d["segments"]
+    r = client.post("/api/clips/clip_a/gold/steps")
+    assert r.status_code == 400 and "2 steps still to accept or reject" in r.json()["detail"]
+    gap = (s1["end_s"] + s2["start_s"]) / 2
+    body = {"base_version": 0, "steps": {s1["segment_id"]: {"decision": "accepted"}, s2["segment_id"]: {"decision": "rejected"}},
+            "added": {"h1": {"start_s": s2["start_s"], "end_s": s2["end_s"], "instruction": ""},
+                      "bad id": {"start_s": 0, "end_s": 1}, "h2": {"start_s": gap, "end_s": gap + 0.01}}}
+    rv = client.post("/api/clips/clip_a/review", json=body).json()["review"]
+    assert list(rv["added"]) == ["h1"], "bad ids and too-short spans are dropped"
+    assert client.post("/api/clips/clip_a/gold/steps").status_code == 400, "an added step needs an instruction"
+    body = {**body, "base_version": 1, "added": {"h1": {"start_s": s2["start_s"], "end_s": s2["end_s"], "instruction": "the step it missed"}}}
+    client.post("/api/clips/clip_a/review", json=body)
+    g = client.post("/api/clips/clip_a/gold/steps").json()
+    assert g["steps"]["n"] == 2 and g["steps"]["review_version"] == 2
+    a = EpisodeAnnotation.model_validate_json((root / "output/clip_a/annotation.json").read_text(encoding="utf-8"))
+    segs = apply_review(a, load_review(root / "output/clip_a"))
+    assert [s.segment_id for s in segs] == [s1["segment_id"], "h1"] and segs[1].boundary_source == "human" and not segs[1].needs_review
+    items = load_gold(root / "output/clip_a")["steps"]["items"]
+    assert [(x["source"], x["label_changed"]) for x in items] == [("machine", False), ("added", False)]
+    res = evaluate_gold(root / "output")
+    st = res["steps"]
+    # the machine's own two steps against gold: s1 matches itself, s2's span matches h1 (same span, words aside)
+    assert st["segment"]["tp"] == 2 and st["segment"]["pred"] == 2 and st["segment"]["gold"] == 2
+    assert st["labels"] == {**st["labels"], "machine_steps": 2, "rejected": 1, "kept": 1, "label_kept": 1, "added": 1,
+                            "kept_rate": 0.5, "label_kept_rate": 1.0, "missed_rate": 0.5}
+    assert st["boundary_0.3s"]["recall"] == 1.0
+    assert client.get("/api/clips/clip_a").json()["gold"]["steps"]["n"] == 2
+
+
+def test_hand_spot_check_uses_fixed_frames_and_scores_found_hands_and_point_error(studio):
+    from egoannot.gold import POINTS, evaluate_gold
+    client, root = studio
+    h = client.get("/api/clips/clip_a/gold/hands").json()
+    frames = h["frames"]
+    assert 1 <= len(frames) <= 20 and h["points"][0] == "wrist"
+    assert [f["frame"] for f in client.get("/api/clips/clip_a/gold/hands").json()["frames"]] == [f["frame"] for f in frames], "frames are fixed once made"
+    assert all(f["machine"]["left"] is None for f in frames), "the scripted clip has only a right hand"
+    f = next(f for f in frames if f["machine"]["right"])
+    img = client.get(f"/api/clips/clip_a/gold/frames/{f['i']}")
+    assert img.status_code == 200 and img.headers["content-type"] == "image/jpeg"
+    pts = [[x, y, False] for x, y in f["machine"]["right"]]
+    pts[0][0] = min(1.0, pts[0][0] + 0.01)  # the person puts the wrist 1% of the width further right
+    pts[5][2] = True                          # and the little fingertip is covered: not scored
+    ans = {"left": {"visible": True, "points": [[0.2, 0.5, False]] * len(POINTS)}, "right": {"visible": True, "points": pts}}
+    assert client.post(f"/api/clips/clip_a/gold/hands/{f['i']}", json={"left": {"visible": True}, "right": {"visible": False}}).status_code == 400
+    r = client.post(f"/api/clips/clip_a/gold/hands/{f['i']}", json=ans).json()
+    assert r["hands_checked"] == 1 and r["answer"]["from_machine"] is True
+    other = next(x for x in frames if x["i"] != f["i"])
+    client.post(f"/api/clips/clip_a/gold/hands/{other['i']}", json={"left": {"visible": False}, "right": {"visible": False}, "from_machine": False})
+    hs = evaluate_gold(root / "output")["hands"]
+    W = client.get("/api/clips/clip_a").json()["meta"]["width"]
+    fp_other = 1 if other["machine"]["right"] else 0
+    assert hs["frames_checked"] == 2 and hs["hands_in_view"] == 2 and hs["found"] == 0.5, "the left hand was there and the machine missed it"
+    assert hs["false_hands"] == round(fp_other / (1 + fp_other), 4)
+    assert hs["point_error_px"]["points"] == 5 and hs["per_point_median_px"]["wrist"] == pytest.approx(0.01 * W, abs=0.6)
+    assert hs["per_point_median_px"]["thumb tip"] == 0 and hs["per_point_median_px"]["little tip"] is None
+    assert hs["point_error_px_from_scratch"]["frames"] == 1 and hs["point_error_px_from_scratch"]["points"] == 0
+    acc = client.get("/api/accuracy").json()
+    assert acc["clips"] == 1 and acc["steps"] is None and acc["hands"]["found"] == 0.5
