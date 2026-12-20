@@ -25,8 +25,8 @@ _YUNET_NAME = "face_detection_yunet_2023mar.onnx"
 
 
 def _find_yunet() -> Path:
-    """models/ in the working directory (where the rest of the pipeline looks, and where the Docker image keeps it),
-    then models/ beside the source tree (a checkout run from elsewhere)."""
+    """models/ in the working directory (where the rest of the pipeline looks), then models/ beside the source tree
+    (a checkout run from elsewhere)."""
     for base in (Path.cwd() / "models", Path(__file__).resolve().parent.parent / "models"):
         if (base / _YUNET_NAME).exists():
             return base / _YUNET_NAME
